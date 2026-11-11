@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,6 +51,45 @@ func newTestApp(fq *fakeQuerier, rate *ratelimit.Limiter, rateLogin *ratelimit.L
 		Lockout:   lockout,
 		Config:    Config{SessionTTL: time.Hour},
 	}, HealthCheckers{})
+}
+
+func clientIPFor(t *testing.T, trusted []string, realIP string) string {
+	t.Helper()
+	app := fiber.New(fiberConfig(&Server{TrustedProxies: trusted}))
+	app.Get("/ip", func(c *fiber.Ctx) error { return c.SendString(c.IP()) })
+	req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+	if realIP != "" {
+		req.Header.Set("X-Real-IP", realIP)
+	}
+	resp, err := app.Test(req, 1000)
+	if err != nil {
+		t.Fatalf("app test: %v", err)
+	}
+	buf := new(strings.Builder)
+	if _, err := io.Copy(buf, resp.Body); err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	return buf.String()
+}
+
+func TestClientIPUsesRealIPFromTrustedProxy(t *testing.T) {
+	// app.Test connections come from 0.0.0.0, so 0.0.0.0/0 plays the proxy.
+	if got := clientIPFor(t, []string{"0.0.0.0/0"}, "203.0.113.7"); got != "203.0.113.7" {
+		t.Fatalf("trusted proxy: want X-Real-IP 203.0.113.7, got %q", got)
+	}
+}
+
+func TestClientIPIgnoresRealIPFromUntrustedPeer(t *testing.T) {
+	// The peer (0.0.0.0) is not in the trusted list, so a spoofed header is ignored.
+	if got := clientIPFor(t, []string{"10.0.0.0/8"}, "203.0.113.7"); got == "203.0.113.7" {
+		t.Fatalf("untrusted peer must not control the client IP, got %q", got)
+	}
+}
+
+func TestClientIPWithoutTrustedProxiesIgnoresHeader(t *testing.T) {
+	if got := clientIPFor(t, nil, "203.0.113.7"); got == "203.0.113.7" {
+		t.Fatalf("header must be ignored when no proxies are trusted, got %q", got)
+	}
 }
 
 func TestCSRFMissingTokenRejected(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -171,6 +172,7 @@ func main() {
 		RateLogin:        limiter("rl:login:", envInt("RATE_LIMIT_LOGIN_MAX", 10), envDuration("RATE_LIMIT_LOGIN_WINDOW", time.Minute)),
 		RateRegistration: limiter("rl:registration:", envInt("RATE_LIMIT_REGISTRATION_MAX", 5), envDuration("RATE_LIMIT_REGISTRATION_WINDOW", time.Minute)),
 		Lockout:          lockout,
+		TrustedProxies:   envList("TRUSTED_PROXIES", []string{"172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"}),
 		Metrics:          metricSet,
 		Logger:           stdLogger,
 		Config: app.Config{
@@ -312,6 +314,20 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// envList reads a comma-separated list; an empty or blank value gives fallback.
+func envList(key string, fallback []string) []string {
+	var out []string
+	for _, part := range strings.Split(os.Getenv(key), ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	if len(out) == 0 {
+		return fallback
+	}
+	return out
 }
 
 func envInt(key string, fallback int) int {

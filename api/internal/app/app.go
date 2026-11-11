@@ -65,6 +65,10 @@ type Server struct {
 	// Lockout blocks IPs and accounts after repeated failed logins (T15.2).
 	// Nil disables brute-force protection.
 	Lockout *ratelimit.Lockout
+	// TrustedProxies lists the proxy addresses/CIDRs (the nginx container)
+	// whose X-Real-IP header is trusted as the client IP. Empty means the
+	// socket address is used, which behind nginx is the proxy itself.
+	TrustedProxies []string
 	// Metrics exposes Prometheus collectors (T17.2). Nil disables HTTP metrics.
 	Metrics *metrics.Metrics
 	// Logger is a structured zap logger (T17.4). Nil disables request logging.
@@ -116,12 +120,25 @@ func (s *Server) handleFeatures(c *fiber.Ctx) error {
 	})
 }
 
+// fiberConfig builds the Fiber configuration. When srv.TrustedProxies is set,
+// the client IP is taken from the X-Real-IP header, but only for requests that
+// come from one of those proxies (the nginx container). Without it every
+// client would look like the proxy's own address and the per-IP rate limit and
+// lockout would be shared by all visitors.
+func fiberConfig(srv *Server) fiber.Config {
+	cfg := fiber.Config{AppName: "telegram-gateway-api"}
+	if len(srv.TrustedProxies) > 0 {
+		cfg.ProxyHeader = "X-Real-IP"
+		cfg.EnableTrustedProxyCheck = true
+		cfg.TrustedProxies = srv.TrustedProxies
+	}
+	return cfg
+}
+
 // New builds the Fiber application with routes wired up.
 // Separated from main to allow integration testing via app.Test().
 func New(srv *Server, checkers HealthCheckers) *fiber.App {
-	app := fiber.New(fiber.Config{
-		AppName: "telegram-gateway-api",
-	})
+	app := fiber.New(fiberConfig(srv))
 
 	// Prometheus HTTP metrics (T17.2): registered before routes so every
 	// request (including health) is measured.

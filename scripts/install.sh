@@ -116,7 +116,7 @@ done
 # A fresh database needs at least one Telegram Web backend.
 docker compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 INSERT INTO proxy_pool (url, status, priority)
-SELECT 'https://web.telegram.org', 'active', 1
+SELECT 'https://web.telegram.org/k', 'active', 1
 WHERE NOT EXISTS (SELECT 1 FROM proxy_pool);
 SQL
 

@@ -62,6 +62,9 @@ services:
       ARCHIVE_CRON_INTERVAL: ${ARCHIVE_CRON_INTERVAL:-24h}
       ARCHIVE_LOG_AGE: ${ARCHIVE_LOG_AGE:-2160h}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOCKOUT_THRESHOLD: ${LOCKOUT_THRESHOLD:-5}
+      LOCKOUT_WINDOW: ${LOCKOUT_WINDOW:-15m}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes: [backups:/backups]
     ports: ["127.0.0.1:18090:8080"]
     depends_on:
