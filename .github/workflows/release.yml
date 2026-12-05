@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Draft GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build release artifacts
+        run: ./scripts/package-release.sh "$GITHUB_REF_NAME" dist
+      - name: Verify artifacts
+        env:
+          BOT_API_TOKEN: local-check
+          DOMAIN: example.invalid
+          POSTGRES_PASSWORD: local-check
+        run: |
+          (cd dist && sha256sum -c --strict SHA256SUMS)
+          mkdir check
+          tar -xzf "dist/telegram-gateway-$GITHUB_REF_NAME.tar.gz" -C check
+          (cd check && docker compose --env-file /dev/null config --quiet)
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"

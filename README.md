@@ -3,15 +3,14 @@
 Шлюз с веб-панелью, защищённым доступом.
 Стандартное развёртывание выполняется **на том VPS, где работают контейнеры**.
 Нужны только [docker-compose.yml](docker-compose.yml), [.env.example](.env.example)
-и [scripts/install.sh](scripts/install.sh). Полная инструкция:
-[развёртывание и эксплуатация](docs/deploy/README.md).
+и [scripts/install.sh](scripts/install.sh). В релиз они входят вместе с исходниками сервисов.
+Полная инструкция: [развёртывание и эксплуатация](docs/deploy/README.md).
 
-Быстрый запуск на чистом Ubuntu/Debian VPS:
+Быстрый запуск последнего релиза на чистом Ubuntu/Debian VPS:
 
 ```bash
-git clone <адрес-этого-репозитория> telegram-gateway
-cd telegram-gateway
-sudo ./scripts/install.sh --domain gateway.example.com --email admin@example.com
+curl -fsSLO https://github.com/young-dead-body/tg-gtw/releases/latest/download/install.sh
+sudo bash install.sh --domain gateway.example.com --email admin@example.com
 ```
 
 Перед запуском направьте A-запись домена на IPv4 VPS и откройте входящие
