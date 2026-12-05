@@ -51,8 +51,9 @@ cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run
 npx playwright install chromium && npm run test:e2e
 
 # Развёртывание
-docker compose config --quiet
-bash -n install.sh scripts/*.sh
+BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
+  docker compose --env-file /dev/null config --quiet
+bash -n scripts/*.sh
 ```
 
 Без локального Go используйте контейнер с той же версией тулчейна, например

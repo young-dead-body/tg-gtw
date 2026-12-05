@@ -27,8 +27,9 @@
 cd api && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...
 cd bot && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...
 cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build
-docker compose config --quiet
-bash -n install.sh scripts/*.sh
+BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
+  docker compose --env-file /dev/null config --quiet
+bash -n scripts/*.sh
 ```
 
 ## Коммиты
