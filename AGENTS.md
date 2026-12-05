@@ -23,6 +23,9 @@
 
 ## Команды проверки
 
+Полный список проверок находится в разделе «Команды проверки» файла [CONTRIBUTING.md](CONTRIBUTING.md).
+Ниже приведён минимальный набор проверок:
+
 ```bash
 # Каждая строка запускается из корня репозитория.
 (cd api && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...)
@@ -30,7 +33,7 @@
 (cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build)
 BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
   docker compose --env-file /dev/null config --quiet
-for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+(for script in scripts/*.sh; do bash -n "$script" || exit 1; done)
 ```
 
 ## Ветки и отправка
@@ -44,4 +47,4 @@ Tester и Judge, без force, ровно принятым SHA. `wip/` не от
 ## Коммиты
 
 Conventional Commits с ID задачи: `fix(auth): prevent session leakage (TG-012)`.
-Перед коммитом: `git status`, `git diff`, `git diff --staged`, проверки выше.
+Перед коммитом шлюз оркестратора показывает `git status`, `git diff` и `git diff --staged`. Проверки из CONTRIBUTING.md должны пройти.

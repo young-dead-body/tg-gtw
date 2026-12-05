@@ -35,13 +35,15 @@ Shell: `bash`, `set -euo pipefail`, переменные в кавычках; `s
 # Каждый блок запускается из корня репозитория.
 # API (Go). Интеграционные тесты БД пропускаются без TEST_DATABASE_URL.
 (
+  set -euo pipefail
   cd api
   test -z "$(gofmt -l .)"
   go vet ./...
   golangci-lint run ./...
   TEST_DATABASE_URL=postgres://tg:tg_test_password@localhost:5432/telegram_gateway_test?sslmode=disable go test -p 1 ./...
   go build ./...
-  go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate && git diff --exit-code
+  go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+  git diff --exit-code
   cmp documents/consent.md ../docs/152-fz/consent.md
   cmp documents/privacy-policy.md ../docs/152-fz/privacy-policy.md
 )
@@ -56,7 +58,7 @@ Shell: `bash`, `set -euo pipefail`, переменные в кавычках; `s
 # Развёртывание
 BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
   docker compose --env-file /dev/null config --quiet
-for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+(for script in scripts/*.sh; do bash -n "$script" || exit 1; done)
 ```
 
 Без локального Go используйте контейнер с версией из `api/Dockerfile`, например
