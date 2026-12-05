@@ -278,7 +278,7 @@ func TestIsPublicIP(t *testing.T) {
 		"149.154.167.51": true,
 		"91.108.56.100":  true,
 		"10.0.0.1":       false,
-		"192.168.0.10": false,
+		"192.168.0.10":   false,
 		"172.18.0.1":     false,
 		"127.0.0.1":      false,
 		"169.254.1.1":    false,
