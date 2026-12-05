@@ -11,7 +11,7 @@
 | Telegram-прокси, TURN | `api/cmd/proxy`, `api/internal/proxy`, `api/internal/turnrelay` | Go |
 | Бот | `bot/` | Go (`bot/go.mod`), telebot v3 |
 | Веб-панель | `web/` | React, TypeScript, Vite, Vitest, Playwright |
-| Развёртывание | `docker-compose.yml`, `infra/`, `scripts/install.sh` | Docker Compose v2, nginx |
+| Развёртывание | `docker-compose.yml`, `infra/`, `install.sh`, `scripts/` | Docker Compose v2, nginx |
 
 Подробности: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -70,7 +70,7 @@ BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
 - Каждое исправление дефекта сопровождается регрессионным тестом, который падает до исправления.
 - Unit-тесты не обращаются к сети, Telegram и реальным сессиям. Используйте `httptest`, моки и синтетические данные.
 - Тесты БД работают только с отдельной тестовой базой из `TEST_DATABASE_URL`.
-- Изменения `scripts/install.sh` проверяются в изолированном окружении: чистая установка, повторная установка, обновление, rollback, ошибка контрольной суммы.
+- Изменения `install.sh` и `scripts/install.sh` проверяются в изолированном окружении: чистая установка, повторная установка, обновление, rollback, ошибка контрольной суммы.
 
 ## Обработка ошибок и логирование
 
@@ -147,11 +147,11 @@ PR содержит цель, ID задач, описание изменений
 
 ## CI
 
-Workflow `.github/workflows/ci.yml` запускается на PR и push в `main`. Он проверяет API, Bot, Web и конфигурацию Docker Compose. Релизы он не публикует.
+Workflow `.github/workflows/ci.yml` запускается на PR и push в `main`. Он проверяет API, Bot, Web и конфигурацию Docker Compose. Workflow `.github/workflows/release.yml` запускается только на тег `vX.Y.Z` и создаёт черновик GitHub Release.
 
 ## Релизы
 
 - Версии по SemVer: `MAJOR.MINOR.PATCH`, теги `vX.Y.Z`; pre-release `vX.Y.Z-rc.N`.
-- Решение о публикации релиза и создание тега на коммите из `main` остаются за владельцем. Отдельный workflow публикации пока не настроен.
-- Текущий скрипт установки: `scripts/install.sh` (см. [docs/deploy/README.md](docs/deploy/README.md)).
+- Решение о публикации релиза и создание тега на коммите из `main` остаются за владельцем. После тега workflow собирает `telegram-gateway-vX.Y.Z.tar.gz`, `install.sh` и `SHA256SUMS` и создаёт черновик; публикует его владелец.
+- Артефакты собирает `scripts/package-release.sh vX.Y.Z <каталог>`. Установка из релиза: корневой `install.sh`, который вызывает `scripts/install.sh` (см. [docs/deploy/README.md](docs/deploy/README.md)).
 - Агенты и CI на рабочих ветках не создают и не отправляют релизные теги.

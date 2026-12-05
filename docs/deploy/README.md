@@ -29,10 +29,22 @@ curl -I https://api.telegram.org
 ## Установка
 
 ```bash
-git clone <адрес-репозитория> telegram-gateway
-cd telegram-gateway
-sudo ./scripts/install.sh --domain gateway.example.com --email admin@example.com
+curl -fsSLO https://github.com/young-dead-body/tg-gtw/releases/latest/download/install.sh
+sudo bash install.sh --domain gateway.example.com --email admin@example.com
 ```
+
+Установщик релиза скачивает `telegram-gateway-vX.Y.Z.tar.gz` и `SHA256SUMS`
+из GitHub Releases и проверяет SHA-256. При несовпадении он ничего не меняет.
+Версия распаковывается в `/opt/telegram-gateway/releases/`, а
+`/opt/telegram-gateway/current` указывает на активную версию. Общие `.env`,
+сертификаты и дампы хранятся в `/opt/telegram-gateway/shared`. Затем
+установщик запускает `scripts/install.sh` из релиза, который описан ниже.
+Для конкретной версии добавьте `--version vX.Y.Z`.
+
+В `.env` установщик добавляет `COMPOSE_PROJECT_NAME=telegram-gateway`, чтобы
+все версии использовали одни Docker volumes. При переходе с установки через
+`git clone` из каталога с другим именем сначала перенесите данные по разделу
+«Данные и восстановление».
 
 Скрипт запускается **на VPS**, создаёт `.env` из единственного шаблона,
 заполняет случайные `POSTGRES_PASSWORD` и `BOT_API_TOKEN`, ставит Docker
@@ -108,7 +120,7 @@ BOT_TOKEN=<токен от BotFather>
 COMPOSE_PROFILES=bot
 ```
 
-Затем `sudo ./scripts/install.sh`. Для выключения задайте
+Затем повторите `sudo bash install.sh` с текущей версией. Для выключения задайте
 `TG_BOT_ENABLED=false`, очистите `COMPOSE_PROFILES` и повторите установку.
 Значение переключателя также хранится в таблице настроек; если оно уже
 изменялось в панели, проверьте там `telegram.bot`.
@@ -116,12 +128,21 @@ COMPOSE_PROFILES=bot
 ## Обновление, остановка, диагностика
 
 ```bash
-git pull
-sudo ./scripts/install.sh
+curl -fsSLO https://github.com/young-dead-body/tg-gtw/releases/latest/download/install.sh
+sudo bash install.sh                       # обновить до последнего релиза
+sudo bash install.sh --version vX.Y.Z      # переустановить или откатить версию
+cd /opt/telegram-gateway/current
 docker compose ps
 docker compose logs --tail=200 api telegram-proxy nginx
 docker compose down                 # остановить, сохранив данные
 ```
+
+Перед сменой версии установщик сохраняет дамп БД в
+`/opt/telegram-gateway/shared/backups/before-<версия>-<время>.sql`. Если
+новая версия не запустилась, он возвращает ссылку `current` и запускает
+предыдущую версию. API отказывается работать со схемой БД новее своих
+миграций. Для отката через изменение схемы сначала восстановите этот дамп.
+Каталог `releases` хранит пять последних версий.
 
 Повторный запуск сохраняет `.env`, существующий сертификат и Docker volumes.
 Не используйте `docker compose down -v`: эта команда удаляет БД, Redis и
