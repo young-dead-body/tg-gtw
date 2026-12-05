@@ -33,14 +33,15 @@ Shell: `bash`, `set -euo pipefail`, переменные в кавычках; `s
 
 ```bash
 # Каждый блок запускается из корня репозитория.
-# API (Go). Интеграционные тесты БД пропускаются без TEST_DATABASE_URL.
+# API (Go). Для интеграционных тестов заранее задайте TEST_DATABASE_URL
+# с адресом отдельной тестовой PostgreSQL. Без неё эти тесты будут пропущены.
 (
   set -euo pipefail
   cd api
   test -z "$(gofmt -l .)"
   go vet ./...
   golangci-lint run ./...
-  TEST_DATABASE_URL=postgres://tg:tg_test_password@localhost:5432/telegram_gateway_test?sslmode=disable go test -p 1 ./...
+  go test -p 1 ./...
   go build ./...
   go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
   git diff --exit-code
