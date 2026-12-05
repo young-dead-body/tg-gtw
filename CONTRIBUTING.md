@@ -116,10 +116,12 @@ Reviewer проверяет соответствие критериям приё
 ## Git workflow
 
 - Защищённые ветки: `main`, `master` и default branch. Изменения попадают в них только через Pull Request, merge выполняет владелец проекта.
-- Рабочие ветки: `feat/<id>-<slug>`, `fix/<id>-<slug>`; ветки агентов: `agents/<task-id>-<slug>` и `agents/integration-<run-id>`.
-- Одна задача — одна ветка, небольшие осмысленные коммиты.
+- Одна задача — одна ветка от актуального `main`: `<type>/<ID>-<slug>`, где `type` — `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci`, `chore` или `wip`. Пример: `fix/TG-012-session-leak`.
+- `wip/` — незавершённая работа, она не отправляется в remote.
+- Ветка отправляется в `origin` только после приёмки задачи (проверки прошли, ревью одобрено) и только тем SHA, который был принят. Владелец открывает PR и делает merge в `main`.
+- Небольшие осмысленные коммиты.
 - Добавляйте в индекс только явно выбранные файлы (`git add <path>`). Не используйте `git add .` и `git commit -a`.
-- Запрещены force push, `--force-with-lease`, `git push --mirror`, удаление защищённых веток и обход защит.
+- Запрещены force push, `--force-with-lease`, `git push --mirror`, `--all`, `--tags`, удаление remote-веток и обход защит.
 
 ### Conventional Commits
 

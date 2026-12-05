@@ -18,7 +18,7 @@
 ## Роли
 
 - Customer, Analyst, Judge: только чтение исходников, пишут только свои отчёты.
-- Developer: изменяет код только в выданном worktree `agents/<task-id>-<slug>`.
+- Developer: изменяет код только в выданном worktree ветки `<type>/TG-NNN-<slug>`.
 - Tester: запускает проверки, не исправляет проверяемый код.
 
 ## Команды проверки
@@ -31,6 +31,14 @@ BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
   docker compose --env-file /dev/null config --quiet
 for script in scripts/*.sh; do bash -n "$script" || exit 1; done
 ```
+
+## Ветки и отправка
+
+Одна задача — одна ветка `<type>/TG-NNN-<slug>` от `main` (`feat`, `fix`, `docs`, `test`,
+`refactor`, `build`, `ci`, `chore`, `wip`). Агенты не выполняют git сами: коммит и push
+делает шлюз оркестратора. Ветка отправляется в `origin` только после приёмки
+Tester и Judge, без force, ровно принятым SHA. `wip/` не отправляется. Merge в `main`
+выполняет владелец.
 
 ## Коммиты
 
