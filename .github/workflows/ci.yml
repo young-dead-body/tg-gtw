@@ -112,4 +112,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate compose file
-        run: docker compose config --quiet
+        env:
+          BOT_API_TOKEN: local-check
+          DOMAIN: example.invalid
+          POSTGRES_PASSWORD: local-check
+        run: docker compose --env-file /dev/null config --quiet
