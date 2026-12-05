@@ -11,7 +11,7 @@ die() { echo "Ошибка: $*" >&2; exit 1; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --version) version="${2:-}"; shift 2 ;;
+    --version) [[ $# -ge 2 ]] || die "укажите версию после --version"; version=$2; shift 2 ;;
     -h|--help)
       echo "Использование: curl -fsSLO https://github.com/$repo/releases/latest/download/install.sh"
       echo "  sudo bash install.sh [--version vX.Y.Z] --domain gateway.example.com --email admin@example.com"
