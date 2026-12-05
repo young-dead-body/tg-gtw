@@ -29,7 +29,7 @@ cd bot && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build .
 cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build
 BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
   docker compose --env-file /dev/null config --quiet
-bash -n scripts/*.sh
+for script in scripts/*.sh; do bash -n "$script" || exit 1; done
 ```
 
 ## Коммиты

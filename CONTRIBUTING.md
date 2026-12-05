@@ -53,7 +53,7 @@ npx playwright install chromium && npm run test:e2e
 # Развёртывание
 BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
   docker compose --env-file /dev/null config --quiet
-bash -n scripts/*.sh
+for script in scripts/*.sh; do bash -n "$script" || exit 1; done
 ```
 
 Без локального Go используйте контейнер с той же версией тулчейна, например
