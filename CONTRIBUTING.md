@@ -32,23 +32,26 @@ Shell: `bash`, `set -euo pipefail`, переменные в кавычках; `s
 Проверки API, Bot и Web опираются на `.github/workflows/ci.yml`. Команда Compose с тестовыми переменными и проверка синтаксиса скриптов ниже — локальные проверки.
 
 ```bash
+# Каждый блок запускается из корня репозитория.
 # API (Go). Интеграционные тесты БД пропускаются без TEST_DATABASE_URL.
-cd api
-test -z "$(gofmt -l .)"
-go vet ./...
-golangci-lint run ./...
-TEST_DATABASE_URL=postgres://tg:tg_test_password@localhost:5432/telegram_gateway_test?sslmode=disable go test -p 1 ./...
-go build ./...
-go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate && git diff --exit-code
-cmp documents/consent.md ../docs/152-fz/consent.md
-cmp documents/privacy-policy.md ../docs/152-fz/privacy-policy.md
+(
+  cd api
+  test -z "$(gofmt -l .)"
+  go vet ./...
+  golangci-lint run ./...
+  TEST_DATABASE_URL=postgres://tg:tg_test_password@localhost:5432/telegram_gateway_test?sslmode=disable go test -p 1 ./...
+  go build ./...
+  go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate && git diff --exit-code
+  cmp documents/consent.md ../docs/152-fz/consent.md
+  cmp documents/privacy-policy.md ../docs/152-fz/privacy-policy.md
+)
 
 # Бот
-cd bot && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...
+(cd bot && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...)
 
 # Веб
-cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build
-npx playwright install chromium && npm run test:e2e
+(cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build)
+(cd web && npx playwright install chromium && npm run test:e2e)
 
 # Развёртывание
 BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
@@ -56,8 +59,8 @@ BOT_API_TOKEN=local-check DOMAIN=example.invalid POSTGRES_PASSWORD=local-check \
 for script in scripts/*.sh; do bash -n "$script" || exit 1; done
 ```
 
-Без локального Go используйте контейнер с той же версией тулчейна, например
-`docker run --rm -v "$PWD":/src -w /src/api golang:1.26-bookworm go test ./...`.
+Без локального Go используйте контейнер с версией из `api/Dockerfile`, например
+`docker run --rm -v "$PWD":/src -w /src/api golang:1.25-bookworm go test ./...`.
 
 ## Тестирование
 
