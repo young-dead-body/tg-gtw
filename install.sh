@@ -65,7 +65,7 @@ mv "$work/release" "$home/releases/$release"
 switch() { ln -sfn "$1" "$home/current.new"; mv -T "$home/current.new" "$home/current"; }
 switch "releases/$release"
 # Run the physical path so Compose recreates containers with this release's files.
-if ! "$home/releases/$release/scripts/install.sh" "${args[@]}"; then
+if ! TG_GATEWAY_INSTALL_VERSION="$version" "$home/releases/$release/scripts/install.sh" "${args[@]}"; then
   if [[ -n "$previous" ]]; then
     switch "$previous"
     echo "Установка $version не удалась; возвращаю ${previous#releases/}" >&2

@@ -198,6 +198,24 @@ export function AdminPanel({ admin, onLoggedOut }: AdminPanelProps) {
                   </li>
                 ))}
               </ul>
+              <div className="border-t border-slate-100 px-3 py-3">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Навигация</p>
+                <div className="flex flex-col gap-1">
+                  <a href="/?account=1" className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-brand-50 hover:text-brand-700">
+                    Личный кабинет
+                  </a>
+                  <a href="/update/" className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-brand-50 hover:text-brand-700">
+                    Обновления
+                  </a>
+                  <button
+                    type="button"
+                    onClick={redirectToTg}
+                    className="rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
+                  >
+                    В рабочее пространство
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

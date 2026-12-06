@@ -27,6 +27,7 @@ state: dict = {
     "published_at": None,
     # update workflow
     "updating": False,
+    "update_stage": None,
     "update_error": None,
     "last_check": None,
     "check_error": None,
@@ -100,6 +101,7 @@ def trigger_update() -> None:
         if state["updating"]:
             return
         state["updating"] = True
+        state["update_stage"] = "pull"
         state["update_error"] = None
 
     try:
@@ -107,6 +109,8 @@ def trigger_update() -> None:
         pull = compose("pull")
         if pull.returncode != 0:
             raise RuntimeError(f"pull failed: {pull.stderr or pull.stdout}")
+        with state_lock:
+            state["update_stage"] = "up"
         # 2. Recreate changed services
         up = compose("up", "-d", "--remove-orphans")
         if up.returncode != 0:
@@ -115,9 +119,11 @@ def trigger_update() -> None:
         with state_lock:
             if state["latest"]:
                 state["current"] = state["latest"]
+            state["update_stage"] = "done"
     except Exception as exc:
         with state_lock:
             state["update_error"] = str(exc)
+            state["update_stage"] = "error"
     finally:
         with state_lock:
             state["updating"] = False
@@ -180,6 +186,7 @@ class Handler(BaseHTTPRequestHandler):
             latest_url = state["latest_url"]
             published_at = state["published_at"]
             updating = state["updating"]
+            update_stage = state["update_stage"]
             update_error = state["update_error"]
             last_check = state["last_check"]
             check_error = state["check_error"]
@@ -207,11 +214,14 @@ class Handler(BaseHTTPRequestHandler):
             status_cls = "warn"
             status_text = "Нет данных о релизах"
 
+        stage_labels = {"pull": "Загрузка образов…", "up": "Перезапуск сервисов…", "done": "Завершено", "error": "Ошибка"}
+        initial_stage = escape(stage_labels.get(update_stage or "", "")) if updating else ""
+        initial_error = escape(update_error or "")
+
         html = f"""<!doctype html>
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="30">
 <title>TG Gateway — Обновления</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
@@ -236,36 +246,132 @@ body{{font:16px system-ui;background:#111827;color:#f3f4f6;min-height:100vh;disp
 .btn-update{{background:#2563eb;color:#fff}}
 .btn-update:hover{{background:#1d4ed8}}
 .btn-update:disabled{{background:#374151;color:#9ca3af;cursor:not-allowed}}
+.btn-close{{background:#374151;color:#d1d5db;margin-top:.75rem}}
+.btn-close:hover{{background:#4b5563}}
 .footer{{padding:1rem 1.5rem;border-top:1px solid #374151;font-size:.75rem;color:#6b7280;text-align:center}}
+/* Modal */
+.modal-overlay{{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(4px)}}
+.modal{{background:#1f2937;border-radius:1rem;padding:2rem;max-width:24rem;width:90%;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.5)}}
+.modal h3{{font-size:1.125rem;margin-bottom:.75rem}}
+.modal p{{font-size:.875rem;color:#9ca3af;margin-bottom:1rem}}
+.spinner{{display:inline-block;width:2.5rem;height:2.5rem;border:3px solid #374151;border-top-color:#3b82f6;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:1rem}}
+@keyframes spin{{to{{transform:rotate(360deg)}}}}
+.stage-done{{color:#34d399}}
+.stage-error{{color:#f87171}}
 @media(max-width:640px){{.header{{padding:.75rem 1rem}}.container{{margin:1rem auto}}}}
 </style>
 <div class="header">
   <h1>TG Gateway — Обновления</h1>
   <p>Управление версиями сервиса</p>
 </div>
-<div class="container">
+<div class="container" id="content">
   <div class="card">
     <h2>Состояние</h2>
-    <span class="badge {status_cls}">{status_text}</span>
+    <span class="badge {status_cls}" id="status-badge">{status_text}</span>
   </div>
   <div class="card">
     <h2>Версии</h2>
-    <div class="row"><span class="label">Текущая</span><span class="value">{escape(current)}</span></div>
-    <div class="row"><span class="label">Последняя</span><span class="value">{escape(latest or '—')}</span></div>
-    <div class="row"><span class="label">Опубликована</span><span class="value">{escape(published_at or '—')}</span></div>
-    <div class="row"><span class="label">Проверка</span><span class="value">{escape(last_check or '—')}</span></div>
+    <div class="row"><span class="label">Текущая</span><span class="value" id="row-current">{escape(current)}</span></div>
+    <div class="row"><span class="label">Последняя</span><span class="value" id="row-latest">{escape(latest or '—')}</span></div>
+    <div class="row"><span class="label">Опубликована</span><span class="value" id="row-published">{escape(published_at or '—')}</span></div>
+    <div class="row"><span class="label">Проверка</span><span class="value" id="row-check">{escape(last_check or '—')}</span></div>
   </div>
   <div class="card">
     <h2>Действия</h2>
-    <form method="post" action="/update" style="display:inline">
-      <button type="submit" class="btn btn-update" {"disabled" if not has_update and not updating else ""}>
-        {"Обновить до " + escape(latest) if has_update else "Обновление..." if updating else "Обновлений нет"}
-      </button>
-    </form>
+    <button type="button" class="btn btn-update" id="btn-update" {"disabled" if not has_update and not updating else ""}>
+      {"Обновить до " + escape(latest) if has_update else "Обновление..." if updating else "Обновлений нет"}
+    </button>
     {f'<p style="margin-top:.75rem;font-size:.875rem;color:#9ca3af">Релиз: <a href="{escape(latest_url or "#")}" target="_blank" style="color:#93c5fd">{escape(latest_url or "—")}</a></p>' if latest_url else ""}
   </div>
 </div>
 <div class="footer">Обновление каждые {POLL_INTERVAL // 60} мин · Только чтение</div>
+<div id="modal-container"></div>
+<script>
+var stageLabels = {{"pull":"Загрузка образов…","up":"Перезапуск сервисов…","done":"Завершено","error":"Ошибка"}};
+var updating = {str(updating).lower()};
+var initialStage = "{initial_stage}";
+var initialError = "{initial_error}";
+
+function el(id) {{ return document.getElementById(id); }}
+
+function showModal(stage, error) {{
+  var container = el("modal-container");
+  var label = stageLabels[stage] || stage || "Подготовка…";
+  var isDone = stage === "done";
+  var isErr = stage === "error";
+  var spinner = isDone || isErr ? "" : '<div class="spinner"></div>';
+  var statusCls = isDone ? " stage-done" : (isErr ? " stage-error" : "");
+  var msg = error ? ('<p style="color:#fca5a5;font-size:.8125rem;margin-top:.5rem">' + error + '</p>') : "";
+  var btnLabel = isDone ? "OK" : (isErr ? "Закрыть" : "");
+  var btn = (isDone || isErr) ? '<button class="btn btn-close" id="modal-close">' + btnLabel + '</button>' : "";
+  container.innerHTML = '<div class="modal-overlay"><div class="modal">' + spinner +
+    '<p class="' + statusCls + '">' + label + '</p>' + msg + btn + '</div></div>';
+  var closeBtn = el("modal-close");
+  if (closeBtn) closeBtn.onclick = function() {{
+    container.innerHTML = "";
+    if (isDone) location.reload();
+  }};
+}}
+
+function pollStatus() {{
+  fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+    el("btn-update").disabled = !s.latest || s.current === s.latest || s.updating;
+    if (s.updating) {{
+      showModal(s.update_stage || "pull", s.update_error);
+      el("btn-update").textContent = "Обновление…";
+    }} else if (s.update_error) {{
+      showModal(s.update_stage || "error", s.update_error);
+    }} else if (s.update_stage === "done") {{
+      showModal("done", null);
+      el("row-current").textContent = s.current;
+      el("status-badge").textContent = "Система обновлена";
+      el("status-badge").className = "badge ok";
+      el("btn-update").textContent = "Обновлений нет";
+    }}
+    // Refresh static fields
+    el("row-latest").textContent = s.latest || "—";
+    el("row-published").textContent = s.published_at || "—";
+    el("row-check").textContent = s.last_check || "—";
+    if (!s.updating && s.update_stage !== "done" && !s.update_error) {{
+      el("modal-container").innerHTML = "";
+    }}
+  }});
+}}
+
+el("btn-update").onclick = function() {{
+  fetch("/update", {{method:"POST"}}).then(function(r) {{
+    if (r.status === 409) {{ alert("Обновление уже выполняется"); return; }}
+    if (!r.ok) {{ alert("Ошибка: " + r.status); return; }}
+    showModal("pull", null);
+    el("btn-update").disabled = true;
+    el("btn-update").textContent = "Обновление…";
+    el("status-badge").textContent = "Обновление…";
+    el("status-badge").className = "badge updating";
+    var interval = setInterval(function() {{
+      fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+        if (!s.updating) {{ clearInterval(interval); }}
+        pollStatus();
+      }});
+    }}, 2000);
+    // Safety cleanup after 10 minutes
+    setTimeout(function() {{ clearInterval(interval); }}, 600000);
+  }}).catch(function(e) {{
+    alert("Ошибка сети: " + e.message);
+  }});
+}};
+
+// If page loaded mid-update, show modal
+if (updating && initialStage) {{
+  showModal(initialStage, initialError);
+  var resumeInterval = setInterval(function() {{
+    fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+      if (!s.updating) {{ clearInterval(resumeInterval); }}
+      pollStatus();
+    }});
+  }}, 2000);
+  setTimeout(function() {{ clearInterval(resumeInterval); }}, 600000);
+}}
+</script>
 """
         body = html.encode()
         self.send_response(200)
@@ -273,7 +379,7 @@ body{{font:16px system-ui;background:#111827;color:#f3f4f6;min-height:100vh;disp
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 

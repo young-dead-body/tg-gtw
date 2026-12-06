@@ -47,7 +47,7 @@ fi
 
 # Python writes only missing service secrets and preserves user settings on updates.
 python3 - "$domain" "$email" <<'PY'
-import pathlib, secrets, sys
+import os, pathlib, secrets, sys
 path = pathlib.Path(".env")
 lines = path.read_text().splitlines()
 values = {"DOMAIN": sys.argv[1], "ACME_EMAIL": sys.argv[2], "COMPOSE_FILE": "docker-compose.yml"}
@@ -55,6 +55,13 @@ current = dict(line.split("=", 1) for line in lines if "=" in line and not line.
 for key in ("POSTGRES_PASSWORD", "BOT_API_TOKEN"):
     if not current.get(key):
         values[key] = secrets.token_hex(32)
+# Default repo for the update watcher; the admin can change it later.
+if not current.get("UPDATE_REPO"):
+    values["UPDATE_REPO"] = "young-dead-body/tg-gtw"
+# Record the installed version so /update shows it as current.
+_ver = os.environ.get("TG_GATEWAY_INSTALL_VERSION", "").lstrip("v")
+if _ver and not current.get("UPDATE_CURRENT_VERSION"):
+    values["UPDATE_CURRENT_VERSION"] = _ver
 for key, value in values.items():
     found = False
     for index, line in enumerate(lines):

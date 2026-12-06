@@ -67,3 +67,4 @@ docker-compose.override.yml
 /.md/
 
 scripts/ssh-relay.py
+__pycache__/
