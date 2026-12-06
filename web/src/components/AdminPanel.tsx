@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "../lib/types";
 import { logout } from "../lib/api-calls";
 import { redirectToTg } from "../lib/navigation";
@@ -34,6 +34,35 @@ interface AdminPanelProps {
 export function AdminPanel({ admin, onLoggedOut }: AdminPanelProps) {
   const [tab, setTab] = useState<AdminTab>("dashboard");
   const [busy, setBusy] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+
+  // Close sidebar on outside click (mobile)
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (sidebarRef.current && !sidebarRef.current.contains(e.target as Node)) {
+        setSidebarOpen(false);
+      }
+    };
+    if (sidebarOpen) document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [sidebarOpen]);
+
+  // Close sidebar on Escape
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    if (sidebarOpen) document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [sidebarOpen]);
+
+  const selectTab = (id: AdminTab) => {
+    setTab(id);
+    setSidebarOpen(false);
+  };
 
   const handleLogout = async () => {
     setBusy(true);
@@ -46,21 +75,53 @@ export function AdminPanel({ admin, onLoggedOut }: AdminPanelProps) {
     }
   };
 
+  const renderContent = () => {
+    switch (tab) {
+      case "dashboard": return <DashboardTab />;
+      case "users": return <UsersTab />;
+      case "requests": return <RequestsTab />;
+      case "stats": return <StatsTab />;
+      case "logs": return <LogsTab />;
+      case "settings": return <SettingsTab />;
+    }
+  };
+
+  const currentLabel = TABS.find((t) => t.id === tab)?.label ?? "";
+
   return (
-    <main className="min-h-screen bg-slate-100">
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-        <div>
-          <h1 className="text-lg font-semibold text-slate-900">Админ-панель</h1>
-          <p className="text-sm text-slate-500">
-            {admin.first_name} {admin.last_name} · {admin.email}
-          </p>
+    <main className="flex min-h-screen flex-col bg-slate-100">
+      {/* Header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2 sm:px-6 sm:py-3">
+        <div className="flex items-center gap-2 sm:gap-0">
+          {/* Hamburger */}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((v) => !v)}
+            className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+            aria-label={sidebarOpen ? "Закрыть меню" : "Открыть меню"}
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {sidebarOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">Админ-панель</h1>
+            <p className="hidden text-sm text-slate-500 sm:block">
+              {admin.first_name} {admin.last_name} · {admin.email}
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
- <a href="/?account=1" className="text-sm text-blue-600 underline">Личный кабинет</a>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <a href="/?account=1" className="hidden text-sm text-blue-600 underline sm:inline">Личный кабинет</a>
+          <a href="/update/" className="hidden text-sm text-blue-600 underline sm:inline">Обновления</a>
           <button
             type="button"
             onClick={redirectToTg}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="hidden rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:inline sm:px-3 sm:text-sm"
           >
             В рабочее пространство
           </button>
@@ -68,21 +129,22 @@ export function AdminPanel({ admin, onLoggedOut }: AdminPanelProps) {
             type="button"
             onClick={handleLogout}
             disabled={busy}
-            className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+            className="rounded-md bg-slate-800 px-2 py-1.5 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-60 sm:px-3 sm:text-sm"
           >
             {busy ? "Выход..." : "Выйти"}
           </button>
         </div>
       </header>
 
-      <div className="flex">
-        <nav className="w-52 shrink-0 border-r border-slate-200 bg-white p-3">
+      <div className="flex flex-1">
+        {/* Desktop sidebar */}
+        <nav className="hidden shrink-0 border-r border-slate-200 bg-white p-3 lg:block lg:w-52">
           <ul className="flex flex-col gap-1">
             {TABS.map(({ id, label }) => (
               <li key={id}>
                 <button
                   type="button"
-                  onClick={() => setTab(id)}
+                  onClick={() => selectTab(id)}
                   className={`w-full rounded-md px-3 py-2 text-left text-sm ${
                     tab === id
                       ? "bg-blue-600 font-medium text-white"
@@ -96,15 +158,73 @@ export function AdminPanel({ admin, onLoggedOut }: AdminPanelProps) {
           </ul>
         </nav>
 
-        <section className="flex-1 p-6">
-          {tab === "dashboard" && <DashboardTab />}
-          {tab === "users" && <UsersTab />}
-          {tab === "requests" && <RequestsTab />}
-          {tab === "stats" && <StatsTab />}
-          {tab === "logs" && <LogsTab />}
-          {tab === "settings" && <SettingsTab />}
+        {/* Mobile sidebar overlay */}
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <div className="absolute inset-0 bg-black/40" onClick={closeSidebar} />
+            <div
+              ref={sidebarRef}
+              className="absolute left-0 top-0 z-50 h-full w-64 bg-white shadow-xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                <span className="text-sm font-semibold text-slate-700">Меню</span>
+                <button
+                  type="button"
+                  onClick={closeSidebar}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
+                  aria-label="Закрыть меню"
+                >
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <ul className="flex flex-col gap-1 p-3">
+                {TABS.map(({ id, label }) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`w-full rounded-md px-3 py-2.5 text-left text-sm ${
+                        tab === id
+                          ? "bg-blue-600 font-medium text-white"
+                          : "text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {/* Content */}
+        <section className="flex-1 p-3 sm:p-6">
+          {/* Mobile breadcrumb */}
+          <p className="mb-2 text-xs text-slate-400 lg:hidden">{currentLabel}</p>
+          {renderContent()}
         </section>
       </div>
+
+      {/* Mobile bottom nav bar */}
+      <nav className="sticky bottom-0 z-20 flex border-t border-slate-200 bg-white lg:hidden">
+        {TABS.slice(0, 5).map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => selectTab(id)}
+            className={`flex-1 px-1 py-2 text-center text-[10px] leading-tight ${
+              tab === id
+                ? "border-t-2 border-blue-600 font-medium text-blue-600"
+                : "text-slate-500"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
     </main>
   );
 }
