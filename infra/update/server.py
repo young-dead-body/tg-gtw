@@ -24,6 +24,8 @@ state: dict = {
     "current": CURRENT_VERSION,
     "latest": None,
     "latest_url": None,
+    "latest_name": None,
+    "latest_body": None,
     "published_at": None,
     # update workflow
     "updating": False,
@@ -43,8 +45,8 @@ def _github_api_url() -> str | None:
     return f"https://api.github.com/repos/{repo}/releases?per_page=3"
 
 
-def fetch_latest() -> tuple[str, str, str] | None:
-    """Return (tag_name, html_url, published_at) of the latest release, or None."""
+def fetch_latest() -> tuple[str, str, str, str, str] | None:
+    """Return (tag_name, html_url, published_at, name, body) of the latest release, or None."""
     api_url = _github_api_url()
     if not api_url:
         return None
@@ -69,6 +71,8 @@ def fetch_latest() -> tuple[str, str, str] | None:
         latest.get("tag_name", "").lstrip("v"),
         latest.get("html_url", ""),
         latest.get("published_at", ""),
+        latest.get("name", ""),
+        latest.get("body", ""),
     )
 
 
@@ -78,7 +82,7 @@ def poll_loop() -> None:
         with state_lock:
             state["last_check"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             if result:
-                state["latest"], state["latest_url"], state["published_at"] = result
+                state["latest"], state["latest_url"], state["published_at"], state["latest_name"], state["latest_body"] = result
                 state["check_error"] = None
         time.sleep(POLL_INTERVAL)
 
@@ -184,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
             current = state["current"]
             latest = state["latest"]
             latest_url = state["latest_url"]
+            latest_name = state["latest_name"]
+            latest_body = state["latest_body"]
             published_at = state["published_at"]
             updating = state["updating"]
             update_stage = state["update_stage"]
@@ -197,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
         # Status badge logic
         if updating:
             status_cls = "updating"
-            status_text = "Обновление..."
+            status_text = "Обновление…"
         elif update_error:
             status_cls = "error"
             status_text = f"Ошибка обновления: {escape(update_error)}"
@@ -214,9 +220,21 @@ class Handler(BaseHTTPRequestHandler):
             status_cls = "warn"
             status_text = "Нет данных о релизах"
 
+        # Release body (strip markdown headers / links for plain-text snippet)
+        body_snippet = ""
+        if latest_body:
+            import re
+            cleaned = re.sub(r"\[([^]]*)]\([^)]*\)", r"\1", latest_body)
+            cleaned = re.sub(r"^#+\s*", "", cleaned, flags=re.MULTILINE)
+            cleaned = re.sub(r"[*`~_]", "", cleaned)
+            body_snippet = escape(cleaned[:600])
+
         stage_labels = {"pull": "Загрузка образов…", "up": "Перезапуск сервисов…", "done": "Завершено", "error": "Ошибка"}
         initial_stage = escape(stage_labels.get(update_stage or "", "")) if updating else ""
         initial_error = escape(update_error or "")
+
+        latest_name_esc = escape(latest_name or latest or "")
+        latest_ver_esc = escape(latest or "")
 
         html = f"""<!doctype html>
 <html lang="ru">
@@ -224,88 +242,167 @@ class Handler(BaseHTTPRequestHandler):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TG Gateway — Обновления</title>
 <style>
+:root{{--brand-50:#f5f3ff;--brand-100:#ede9fe;--brand-200:#ddd6fe;--brand-300:#c4b5fd;--brand-400:#a78bfa;--brand-500:#8b5cf6;--brand-600:#7c3aed;--brand-700:#6d28d9;--brand-800:#5b21b6;--brand-900:#4c1d95}}
 *{{box-sizing:border-box;margin:0;padding:0}}
-body{{font:16px system-ui;background:#111827;color:#f3f4f6;min-height:100vh;display:flex;flex-direction:column}}
-.header{{background:#1f2937;padding:1rem 1.5rem;border-bottom:1px solid #374151}}
-.header h1{{font-size:1.25rem}}
-.header p{{font-size:.75rem;color:#9ca3af;margin-top:.25rem}}
-.container{{max-width:48rem;margin:2rem auto;padding:0 1rem;flex:1}}
-.card{{background:#1f2937;border-radius:.75rem;padding:1.5rem;margin-bottom:1rem}}
-.card h2{{font-size:1rem;margin-bottom:.75rem}}
-.row{{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid #374151;font-size:.875rem}}
+body{{font:16px/1.6 'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:linear-gradient(135deg,#f5f3ff 0%,#ede9fe 30%,#e0e7ff 70%,#f5f3ff 100%);color:#1e1b4b;min-height:100vh;display:flex;flex-direction:column}}
+.header{{background:rgba(255,255,255,.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:1rem 1.5rem;border-bottom:1px solid rgba(139,92,246,.15);display:flex;align-items:center;gap:.75rem}}
+.header h1{{font-size:1.125rem;font-weight:700}}
+.header .back{{display:inline-flex;align-items:center;gap:.25rem;color:var(--brand-600);font-size:.8125rem;font-weight:600;text-decoration:none;padding:.375rem .625rem;border-radius:.5rem;transition:all .2s}}
+.header .back:hover{{background:var(--brand-50);color:var(--brand-700)}}
+.header .back svg{{width:1rem;height:1rem}}
+.container{{max-width:48rem;margin:1.5rem auto;padding:0 1rem;flex:1}}
+.card{{background:rgba(255,255,255,.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.3);border-radius:1rem;padding:1.5rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.06)}}
+.card h2{{font-size:.9375rem;font-weight:700;margin-bottom:.75rem}}
+.card h3{{font-size:.875rem;font-weight:600;margin-bottom:.5rem}}
+.row{{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid rgba(139,92,246,.1);font-size:.875rem}}
 .row:last-child{{border-bottom:none}}
-.label{{color:#9ca3af}}
+.label{{color:#6b7280}}
 .value{{font-weight:600}}
-.badge{{display:inline-block;padding:.25rem .75rem;border-radius:999px;font-size:.75rem;font-weight:600}}
-.badge.ok{{background:#065f46;color:#d1fae5}}
-.badge.update{{background:#1e3a5f;color:#dbeafe}}
-.badge.updating{{background:#92400e;color:#fef3c7}}
-.badge.error{{background:#991b1b;color:#fecaca}}
-.badge.warn{{background:#78350f;color:#fef3c7}}
-.btn{{display:inline-block;padding:.5rem 1rem;border-radius:.5rem;font-size:.875rem;font-weight:600;border:none;cursor:pointer;text-decoration:none}}
-.btn-update{{background:#2563eb;color:#fff}}
-.btn-update:hover{{background:#1d4ed8}}
-.btn-update:disabled{{background:#374151;color:#9ca3af;cursor:not-allowed}}
-.btn-close{{background:#374151;color:#d1d5db;margin-top:.75rem}}
-.btn-close:hover{{background:#4b5563}}
-.footer{{padding:1rem 1.5rem;border-top:1px solid #374151;font-size:.75rem;color:#6b7280;text-align:center}}
+.badge{{display:inline-flex;align-items:center;gap:.375rem;padding:.25rem .75rem;border-radius:999px;font-size:.75rem;font-weight:600}}
+.badge.ok{{background:#d1fae5;color:#065f46}}
+.badge.update{{background:#dbeafe;color:#1e3a5f}}
+.badge.updating{{background:#fef3c7;color:#92400e}}
+.badge.error{{background:#fecaca;color:#991b1b}}
+.badge.warn{{background:#fef3c7;color:#78350f}}
+.badge .dot{{width:6px;height:6px;border-radius:50%}}
+.badge.ok .dot{{background:#10b981}}
+.badge.update .dot{{background:#3b82f6}}
+.badge.updating .dot{{background:#f59e0b;animation:pulse 1.5s infinite}}
+.badge.error .dot{{background:#ef4444}}
+.badge.warn .dot{{background:#f59e0b}}
+@keyframes pulse{{50%{{opacity:.4}}}}
+.btn{{display:inline-flex;align-items:center;gap:.5rem;padding:.625rem 1.25rem;border-radius:.75rem;font-size:.875rem;font-weight:600;border:none;cursor:pointer;text-decoration:none;transition:all .2s}}
+.btn-update{{background:linear-gradient(135deg,var(--brand-500),var(--brand-600));color:#fff;box-shadow:0 4px 14px rgba(139,92,246,.25)}}
+.btn-update:hover{{filter:brightness(1.1);box-shadow:0 6px 20px rgba(139,92,246,.35);transform:translateY(-1px)}}
+.btn-update:active{{transform:scale(.98)}}
+.btn-update:disabled{{background:#e5e7eb;color:#9ca3af;box-shadow:none;cursor:not-allowed;transform:none;filter:none}}
+.btn-back{{display:inline-flex;align-items:center;gap:.375rem;background:rgba(255,255,255,.8);color:var(--brand-600);border:1px solid rgba(139,92,246,.2);margin-top:.75rem}}
+.btn-back:hover{{background:#fff;border-color:var(--brand-400)}}
+.footer{{padding:1rem 1.5rem;border-top:1px solid rgba(139,92,246,.1);font-size:.75rem;color:#9ca3af;text-align:center;background:rgba(255,255,255,.5)}}
+.release-notes{{font-size:.8125rem;color:#4b5563;line-height:1.5;max-height:240px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}}
+.release-notes::-webkit-scrollbar{{width:4px}}
+.release-notes::-webkit-scrollbar-thumb{{background:var(--brand-300);border-radius:2px}}
 /* Modal */
-.modal-overlay{{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(4px)}}
-.modal{{background:#1f2937;border-radius:1rem;padding:2rem;max-width:24rem;width:90%;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.5)}}
-.modal h3{{font-size:1.125rem;margin-bottom:.75rem}}
-.modal p{{font-size:.875rem;color:#9ca3af;margin-bottom:1rem}}
-.spinner{{display:inline-block;width:2.5rem;height:2.5rem;border:3px solid #374151;border-top-color:#3b82f6;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:1rem}}
+.modal-overlay{{position:fixed;inset:0;background:rgba(30,27,75,.5);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(8px);animation:fadeIn .2s ease}}
+.modal{{background:rgba(255,255,255,.95);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.5);border-radius:1.25rem;padding:2rem;max-width:26rem;width:90%;box-shadow:0 25px 50px rgba(139,92,246,.15);animation:scaleIn .25s ease}}
+.modal h3{{font-size:1.125rem;font-weight:700;margin-bottom:.25rem}}
+.modal .ver{{font-size:.8125rem;color:var(--brand-600);font-weight:600;margin-bottom:.75rem}}
+.modal .desc{{font-size:.8125rem;color:#6b7280;margin-bottom:1rem;line-height:1.5;max-height:150px;overflow-y:auto}}
+.modal .desc::-webkit-scrollbar{{width:4px}}
+.modal .desc::-webkit-scrollbar-thumb{{background:var(--brand-300);border-radius:2px}}
+.spinner{{display:inline-block;width:2.25rem;height:2.25rem;border:3px solid var(--brand-200);border-top-color:var(--brand-500);border-radius:50%;animation:spin .7s linear infinite;margin-bottom:.75rem}}
 @keyframes spin{{to{{transform:rotate(360deg)}}}}
-.stage-done{{color:#34d399}}
-.stage-error{{color:#f87171}}
-@media(max-width:640px){{.header{{padding:.75rem 1rem}}.container{{margin:1rem auto}}}}
+@keyframes fadeIn{{from{{opacity:0}}to{{opacity:1}}}}
+@keyframes scaleIn{{from{{opacity:0;transform:scale(.95)}}to{{opacity:1;transform:scale(1)}}}}
+.stage-list{{text-align:left;margin-bottom:1rem}}
+.stage-item{{display:flex;align-items:center;gap:.5rem;padding:.375rem 0;font-size:.8125rem;color:#9ca3af}}
+.stage-item .check{{width:1rem;height:1rem;border-radius:50%;border:2px solid #e5e7eb;flex-shrink:0;transition:all .2s}}
+.stage-item.active{{color:#1e1b4b;font-weight:600}}
+.stage-item.active .check{{border-color:var(--brand-500);background:var(--brand-500)}}
+.stage-item.done{{color:#6b7280}}
+.stage-item.done .check{{border-color:#10b981;background:#10b981;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");background-size:10px;background-position:center;background-repeat:no-repeat}}
+.stage-item.error{{color:#dc2626;font-weight:600}}
+.stage-item.error .check{{border-color:#ef4444;background:#fecaca}}
+.stage-done{{color:#10b981;font-weight:600;font-size:1rem}}
+.stage-done-icon{{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;background:#d1fae5;color:#065f46;margin-bottom:.5rem}}
+.stage-error-icon{{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;background:#fecaca;color:#991b1b;margin-bottom:.5rem}}
+@media(max-width:640px){{.header{{padding:.75rem 1rem}}.container{{margin:1rem auto}}.modal{{padding:1.5rem}}}}
 </style>
 <div class="header">
-  <h1>TG Gateway — Обновления</h1>
-  <p>Управление версиями сервиса</p>
+  <a href="/?account=1" class="back">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    Личный кабинет
+  </a>
+  <h1>Обновления</h1>
 </div>
 <div class="container" id="content">
   <div class="card">
     <h2>Состояние</h2>
-    <span class="badge {status_cls}" id="status-badge">{status_text}</span>
+    <span class="badge {status_cls}" id="status-badge"><span class="dot"></span>{status_text}</span>
   </div>
   <div class="card">
     <h2>Версии</h2>
     <div class="row"><span class="label">Текущая</span><span class="value" id="row-current">{escape(current)}</span></div>
-    <div class="row"><span class="label">Последняя</span><span class="value" id="row-latest">{escape(latest or '—')}</span></div>
+    <div class="row"><span class="label">Доступна</span><span class="value" id="row-latest">{escape(latest or '—')}</span></div>
     <div class="row"><span class="label">Опубликована</span><span class="value" id="row-published">{escape(published_at or '—')}</span></div>
     <div class="row"><span class="label">Проверка</span><span class="value" id="row-check">{escape(last_check or '—')}</span></div>
   </div>
+  {"""<div class="card"><h2>Описание релиза</h2><div class="release-notes" id="release-notes">""" + body_snippet + """</div></div>""" if body_snippet else ""}
   <div class="card">
     <h2>Действия</h2>
-    <button type="button" class="btn btn-update" id="btn-update" {"disabled" if not has_update and not updating else ""}>
-      {"Обновить до " + escape(latest) if has_update else "Обновление..." if updating else "Обновлений нет"}
-    </button>
-    {f'<p style="margin-top:.75rem;font-size:.875rem;color:#9ca3af">Релиз: <a href="{escape(latest_url or "#")}" target="_blank" style="color:#93c5fd">{escape(latest_url or "—")}</a></p>' if latest_url else ""}
+    <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+      <button type="button" class="btn btn-update" id="btn-update" {"disabled" if not has_update and not updating else ""}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        {"Обновить до " + escape(latest) if has_update else "Обновление…" if updating else "Обновлений нет"}
+      </button>
+      {"""<a href=""" + escape(latest_url or "#") + """ target="_blank" class="btn btn-back">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        GitHub
+      </a>""" if latest_url else ""}
+    </div>
   </div>
 </div>
 <div class="footer">Обновление каждые {POLL_INTERVAL // 60} мин · Только чтение</div>
 <div id="modal-container"></div>
 <script>
-var stageLabels = {{"pull":"Загрузка образов…","up":"Перезапуск сервисов…","done":"Завершено","error":"Ошибка"}};
-var updating = {str(updating).lower()};
+var stageLabels = {{"pull":"Загрузка образов","up":"Перезапуск сервисов","done":"Завершено","error":"Ошибка"}};
+var STAGES = ["pull","up"];
+var isUpdating = {'true' if updating else 'false'};
 var initialStage = "{initial_stage}";
 var initialError = "{initial_error}";
+var latestVer = "{latest_ver_esc}";
+var latestName = "{latest_name_esc}";
+var latestBody = {json.dumps(body_snippet) if body_snippet else '""'};
 
 function el(id) {{ return document.getElementById(id); }}
 
+function buildStages(currentStage) {{
+  var html = '<div class="stage-list">';
+  var found = false;
+  for (var i = 0; i < STAGES.length; i++) {{
+    var s = STAGES[i];
+    var cls = '';
+    if (!found && s === currentStage) {{ found = true; cls = ' active'; }}
+    else if (!found) {{ cls = ' done'; }}
+    html += '<div class="stage-item' + cls + '"><span class="check"></span>' + stageLabels[s] + '</div>';
+  }}
+  if (currentStage === 'done') {{
+    html += '<div class="stage-item done"><span class="check"></span>' + stageLabels.done + '</div>';
+  }} else if (currentStage === 'error') {{
+    html += '<div class="stage-item error"><span class="check"></span>' + stageLabels.error + '</div>';
+  }}
+  html += '</div>';
+  return html;
+}}
+
 function showModal(stage, error) {{
   var container = el("modal-container");
-  var label = stageLabels[stage] || stage || "Подготовка…";
   var isDone = stage === "done";
   var isErr = stage === "error";
-  var spinner = isDone || isErr ? "" : '<div class="spinner"></div>';
-  var statusCls = isDone ? " stage-done" : (isErr ? " stage-error" : "");
-  var msg = error ? ('<p style="color:#fca5a5;font-size:.8125rem;margin-top:.5rem">' + error + '</p>') : "";
-  var btnLabel = isDone ? "OK" : (isErr ? "Закрыть" : "");
-  var btn = (isDone || isErr) ? '<button class="btn btn-close" id="modal-close">' + btnLabel + '</button>' : "";
-  container.innerHTML = '<div class="modal-overlay"><div class="modal">' + spinner +
-    '<p class="' + statusCls + '">' + label + '</p>' + msg + btn + '</div></div>';
+  var icon = '';
+  var title = '';
+  if (isDone) {{
+    icon = '<div class="stage-done-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>';
+    title = '<p class="stage-done">Обновление завершено</p>';
+  }} else if (isErr) {{
+    icon = '<div class="stage-error-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div>';
+    title = '<p style="color:#dc2626;font-weight:600;font-size:.9375rem">Ошибка обновления</p>';
+  }} else {{
+    icon = '<div class="spinner"></div>';
+    title = '<p style="font-weight:600;font-size:.9375rem;color:#1e1b4b">Идёт обновление</p>';
+  }}
+  var verHtml = latestVer ? '<div class="ver">' + latestName + '</div>' : '';
+  var stagesHtml = (isDone || isErr) ? '' : buildStages(stage);
+  var descHtml = (isDone || isErr) ? '' : (latestBody ? '<div class="desc">' + latestBody + '</div>' : '');
+  var errHtml = error ? '<p style="color:#dc2626;font-size:.8125rem;margin-top:.5rem">' + error + '</p>' : '';
+  var btnHtml = '';
+  if (isDone) {{
+    btnHtml = '<button class="btn btn-update" id="modal-close" style="margin-top:.75rem">OK</button>';
+  }} else if (isErr) {{
+    btnHtml = '<button class="btn btn-back" id="modal-close">Закрыть</button>';
+  }}
+  container.innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)document.getElementById(\'modal-container\').innerHTML=\'\'"><div class="modal">' +
+    icon + title + verHtml + stagesHtml + descHtml + errHtml + btnHtml + '</div></div>';
   var closeBtn = el("modal-close");
   if (closeBtn) closeBtn.onclick = function() {{
     container.innerHTML = "";
@@ -316,6 +413,9 @@ function showModal(stage, error) {{
 function pollStatus() {{
   fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
     el("btn-update").disabled = !s.latest || s.current === s.latest || s.updating;
+    if (s.latest_name) latestName = s.latest_name;
+    if (s.latest_body) {{ var b = s.latest_body; latestBody = b.replace(/\\[([^\\]]*)]\\([^\\)]*\\)/g,'$1').replace(/^#+\\s*/gm,'').replace(/[*`~_]/g,'').substring(0,600); }}
+    if (s.latest) latestVer = s.latest;
     if (s.updating) {{
       showModal(s.update_stage || "pull", s.update_error);
       el("btn-update").textContent = "Обновление…";
@@ -324,11 +424,10 @@ function pollStatus() {{
     }} else if (s.update_stage === "done") {{
       showModal("done", null);
       el("row-current").textContent = s.current;
-      el("status-badge").textContent = "Система обновлена";
+      el("status-badge").innerHTML = '<span class="dot"></span>Система обновлена';
       el("status-badge").className = "badge ok";
       el("btn-update").textContent = "Обновлений нет";
     }}
-    // Refresh static fields
     el("row-latest").textContent = s.latest || "—";
     el("row-published").textContent = s.published_at || "—";
     el("row-check").textContent = s.last_check || "—";
@@ -344,8 +443,8 @@ el("btn-update").onclick = function() {{
     if (!r.ok) {{ alert("Ошибка: " + r.status); return; }}
     showModal("pull", null);
     el("btn-update").disabled = true;
-    el("btn-update").textContent = "Обновление…";
-    el("status-badge").textContent = "Обновление…";
+    el("btn-update").innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Обновление…';
+    el("status-badge").innerHTML = '<span class="dot"></span>Обновление…';
     el("status-badge").className = "badge updating";
     var interval = setInterval(function() {{
       fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
@@ -353,15 +452,13 @@ el("btn-update").onclick = function() {{
         pollStatus();
       }});
     }}, 2000);
-    // Safety cleanup after 10 minutes
     setTimeout(function() {{ clearInterval(interval); }}, 600000);
   }}).catch(function(e) {{
     alert("Ошибка сети: " + e.message);
   }});
 }};
 
-// If page loaded mid-update, show modal
-if (updating && initialStage) {{
+if (isUpdating && initialStage) {{
   showModal(initialStage, initialError);
   var resumeInterval = setInterval(function() {{
     fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
@@ -399,7 +496,7 @@ if __name__ == "__main__":
     with state_lock:
         state["last_check"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if result:
-            state["latest"], state["latest_url"], state["published_at"] = result
+            state["latest"], state["latest_url"], state["published_at"], state["latest_name"], state["latest_body"] = result
 
     # Background polling
     t = threading.Thread(target=poll_loop, daemon=True)
