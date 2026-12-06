@@ -65,3 +65,5 @@ docker-compose.override.yml
 
 # Local agent tooling and state (never part of the product)
 /.md/
+
+scripts/ssh-relay.py
