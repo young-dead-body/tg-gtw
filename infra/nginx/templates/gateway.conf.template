@@ -65,8 +65,12 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
-    # Update watcher (admin-only, internal network).
+    # Update watcher — ADMIN ONLY. auth_request hits the API requireAdmin route
+    # (/api/dashboard -> /dashboard): 2xx only for an admin session, otherwise
+    # 401/403. Everyone else is redirected to the login SPA.
     location /update/ {
+        auth_request /api/dashboard;
+        error_page 401 403 = @update_denied;
         resolver 127.0.0.11 valid=10s ipv6=off;
         set $update_upstream ${UPDATE_UPSTREAM};
         rewrite ^/update/(.*)$ /$1 break;
@@ -78,6 +82,10 @@ server {
         # Allow the update page to POST back to itself
         proxy_set_header Content-Type $content_type;
         proxy_set_header Content-Length $content_length;
+    }
+
+    location @update_denied {
+        return 302 /;
     }
 
     # Telegram Web reverse proxy (S10). Upstream is deferred via a variable so

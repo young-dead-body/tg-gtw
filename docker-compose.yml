@@ -98,6 +98,9 @@ services:
 
   update:
     build: ./infra/update
+    # The project dir is bind-mounted at /app (see volumes), which shadows the
+    # image's /app/server.py. Run the mounted copy instead.
+    command: ["python3", "/app/infra/update/server.py", "--host", "0.0.0.0", "--port", "8089"]
     environment:
       UPDATE_REPO: ${UPDATE_REPO:-}
       UPDATE_CURRENT_VERSION: ${UPDATE_CURRENT_VERSION:-0.1.0}

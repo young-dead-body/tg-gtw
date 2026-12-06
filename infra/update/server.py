@@ -84,9 +84,13 @@ def poll_loop() -> None:
 
 # ---- docker compose helpers -------------------------------------------------
 def compose(*args: str) -> subprocess.CompletedProcess:
+    # COMPOSE_PROJECT_DIR is the project directory (cwd / compose-file base),
+    # NOT a valid project name. Use the real project name explicitly so the
+    # updater targets the running stack instead of spawning an "app" stack.
+    project = os.getenv("COMPOSE_PROJECT_NAME") or "telegram-gateway"
     return subprocess.run(
-        ["docker", "compose", "-f", COMPOSE_FILE, "-p", COMPOSE_PROJECT, *args],
-        capture_output=True, text=True, timeout=300, cwd=COMPOSE_PROJECT,
+        ["docker", "compose", "-f", COMPOSE_FILE, "-p", project, *args],
+        capture_output=True, text=True, timeout=600, cwd=COMPOSE_PROJECT,
     )
 
 
