@@ -44,32 +44,32 @@ export function SettingsTab() {
 
   return (
     <div className="max-w-md space-y-4">
-      <h2 className="text-base font-semibold text-slate-900">Настройки</h2>
+      <h2 className="text-lg font-bold text-slate-900">Настройки</h2>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="card p-6">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Версия документа согласия (consent.document_version)
           </span>
           <input
             type="text"
             value={consentVersion}
             onChange={(e) => setConsentVersion(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            className="input-field"
           />
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-400">
             При смене версии пользователям снова потребуется принять согласие.
           </span>
         </label>
 
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-        {message && <p className="mt-3 text-sm text-green-600">{message}</p>}
+        {error && <p className="mt-3 text-sm font-medium text-red-500">{error}</p>}
+        {message && <p className="mt-3 text-sm font-medium text-emerald-600">{message}</p>}
 
         <button
           type="button"
           onClick={() => void handleSave()}
           disabled={busy}
-          className="mt-4 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn-primary mt-4"
         >
           {busy ? "Сохранение..." : "Сохранить"}
         </button>

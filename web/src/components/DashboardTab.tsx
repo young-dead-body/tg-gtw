@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { getDashboard } from "../lib/api-calls";
 import type { DashboardData } from "../lib/types";
 
+function formatNumber(n: number | string): string {
+  if (typeof n === "string") return n;
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  return String(n);
+}
+
 export function DashboardTab() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +44,16 @@ export function DashboardTab() {
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-      {cards.map((card) => (
-        <div key={card.label} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
-          <p className="text-2xl font-semibold text-slate-900 sm:text-3xl">{card.value}</p>
-          <p className="mt-1 text-xs text-slate-500 sm:text-sm">{card.label}</p>
+      {cards.map((card, i) => (
+        <div
+          key={card.label}
+          className="card p-4 sm:p-5"
+          style={{ animationDelay: `${i * 50}ms` }}
+        >
+          <p className="bg-gradient-to-r from-brand-600 to-violet-600 bg-clip-text text-3xl font-extrabold text-transparent sm:text-4xl">
+            {formatNumber(card.value)}
+          </p>
+          <p className="mt-1 text-xs font-medium text-slate-400 sm:text-sm">{card.label}</p>
         </div>
       ))}
     </div>
