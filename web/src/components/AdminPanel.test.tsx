@@ -51,7 +51,7 @@ describe("AdminPanel", () => {
 
     expect(screen.getByText("Админ-панель")).toBeInTheDocument();
     expect(await screen.findByText("3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Дашборд" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Дашборд" })[0]).toBeInTheDocument();
   });
 
   it("переключает вкладки и вызывает соответствующие эндпоинты", async () => {
@@ -60,7 +60,7 @@ describe("AdminPanel", () => {
       render(<AdminPanel admin={admin} onLoggedOut={vi.fn()} />);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Пользователи" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Пользователи" })[0]);
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/api/users"),
@@ -69,7 +69,7 @@ describe("AdminPanel", () => {
     });
     expect(screen.getByText("Создать")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Логи" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Логи" })[0]);
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/api/logs"),
@@ -78,7 +78,7 @@ describe("AdminPanel", () => {
     });
     expect(screen.getByText("Аудит-лог")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Настройки" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Настройки" })[0]);
     await waitFor(() => {
       expect(screen.getByText(/Версия документа согласия/)).toBeInTheDocument();
     });

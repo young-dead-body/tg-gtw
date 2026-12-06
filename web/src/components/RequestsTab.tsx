@@ -46,7 +46,8 @@ export function RequestsTab() {
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Desktop table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
@@ -108,6 +109,58 @@ export function RequestsTab() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile card list */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {requests.map((r) => (
+          <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-900">
+                  {r.last_name} {r.first_name}
+                </p>
+                <p className="text-xs text-slate-500">{r.email}</p>
+                {telegramEnabled && r.telegram && <p className="text-xs text-slate-400">{r.telegram}</p>}
+                <p className="text-xs text-slate-400">
+                  {[r.department, r.position].filter(Boolean).join(" / ") || "—"}
+                </p>
+                {r.reason && <p className="mt-1 text-xs text-slate-500">Причина: {r.reason}</p>}
+              </div>
+              <span
+                className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  r.status === "pending"
+                    ? "bg-amber-100 text-amber-700"
+                    : r.status === "approved"
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                }`}
+              >
+                {r.status === "pending" ? "на рассмотрении" : r.status === "approved" ? "одобрена" : "отклонена"}
+              </span>
+            </div>
+            {r.status === "pending" && (
+              <div className="mt-2 flex gap-2 border-t border-slate-100 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleReview(r, "approved")}
+                  className="flex-1 rounded bg-green-100 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-200 disabled:opacity-50"
+                >
+                  Одобрить
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleReview(r, "rejected")}
+                  className="flex-1 rounded bg-red-100 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-200 disabled:opacity-50"
+                >
+                  Отклонить
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

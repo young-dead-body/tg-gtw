@@ -172,27 +172,27 @@ export function UsersTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-semibold text-slate-900">Пользователи</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1 sm:gap-2">
           <button
             type="button"
             onClick={handleExport}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Экспорт CSV
+            CSV
           </button>
           <button
             type="button"
             onClick={printPage}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Печать (PDF)
+            PDF
           </button>
           <button
             type="button"
             onClick={openCreate}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-blue-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-blue-700 sm:px-3 sm:text-sm"
           >
             Создать
           </button>
@@ -206,7 +206,8 @@ export function UsersTab() {
         <button type="button" className="mt-2 text-blue-700 underline" onClick={() => setLinkCode(null)}>Скрыть код</button>
       </div>}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Mobile: card list; desktop: table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
@@ -215,7 +216,7 @@ export function UsersTab() {
               {telegramEnabled && <th className="px-4 py-2">Telegram</th>}
               <th className="px-4 py-2">Роль</th>
               <th className="px-4 py-2">Статус</th>
-              <th className="px-4 py-2">Срок доступа</th>
+              <th className="px-4 py-2">Срок</th>
               <th className="px-4 py-2">Действия</th>
             </tr>
           </thead>
@@ -276,14 +277,59 @@ export function UsersTab() {
         </table>
       </div>
 
+      {/* Mobile card list */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {users.map((u) => (
+          <div key={u.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-900">{u.email}</p>
+                <p className="text-xs text-slate-500">
+                  {u.last_name} {u.first_name} · {u.role}
+                </p>
+                {telegramEnabled && u.telegram && <p className="text-xs text-slate-400">{u.telegram}</p>}
+              </div>
+              <span
+                className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  u.blocked_at
+                    ? "bg-red-100 text-red-700"
+                    : u.is_active
+                      ? "bg-green-100 text-green-700"
+                      : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {u.blocked_at ? "заблокирован" : u.is_active ? "активен" : "отключён"}
+              </span>
+            </div>
+            {u.expires_at && <p className="mt-1 text-[10px] text-slate-400">Доступ до: {u.expires_at}</p>}
+            <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
+              <button type="button" onClick={() => openEdit(u)} className="rounded bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200">Изменить</button>
+              <button type="button" onClick={() => void handleToggleBlock(u)} className="rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-700 hover:bg-amber-100">
+                {u.blocked_at ? "Разблокировать" : "Заблокировать"}
+              </button>
+              {telegramEnabled && (
+                <button type="button" disabled={busy || !u.is_active} className="rounded bg-blue-50 px-2 py-1 text-[11px] text-blue-700 hover:bg-blue-100 disabled:opacity-50" onClick={() => {
+                  setBusy(true); setError(null);
+                  void api.post<{ code: string }>(`/users/${u.id}/telegram-link`, {})
+                    .then((result) => setLinkCode({ email: u.email, code: result.code }))
+                    .catch(() => setError("Не удалось получить код привязки"))
+                    .finally(() => setBusy(false));
+                }}>Привязать TG</button>
+              )}
+              <button type="button" onClick={() => void handleDelete(u)} className="rounded bg-red-50 px-2 py-1 text-[11px] text-red-700 hover:bg-red-100">Удалить</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
       {form && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[10vh]">
+          <div className="w-full max-w-lg rounded-lg bg-white p-4 shadow-lg sm:p-6">
             <h3 className="text-base font-semibold text-slate-900">
               {editing ? "Редактирование пользователя" : "Новый пользователь"}
             </h3>
             <form
-              className="mt-4 grid grid-cols-2 gap-3"
+              className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSubmit();
@@ -325,7 +371,7 @@ export function UsersTab() {
                 value={form.expires_at}
                 onChange={(v) => setForm({ ...form, expires_at: v })}
               />
-              <div className="col-span-2 mt-2 flex justify-end gap-2">
+              <div className="col-span-1 mt-2 flex justify-end gap-2 sm:col-span-2">
                 <button
                   type="button"
                   onClick={close}

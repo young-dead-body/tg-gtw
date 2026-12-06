@@ -36,11 +36,11 @@ export function DashboardTab() {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
       {cards.map((card) => (
-        <div key={card.label} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-3xl font-semibold text-slate-900">{card.value}</p>
-          <p className="mt-1 text-sm text-slate-500">{card.label}</p>
+        <div key={card.label} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
+          <p className="text-2xl font-semibold text-slate-900 sm:text-3xl">{card.value}</p>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">{card.label}</p>
         </div>
       ))}
     </div>

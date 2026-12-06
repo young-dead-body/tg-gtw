@@ -96,6 +96,25 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  update:
+    build: ./infra/update
+    environment:
+      UPDATE_REPO: ${UPDATE_REPO:-}
+      UPDATE_CURRENT_VERSION: ${UPDATE_CURRENT_VERSION:-0.1.0}
+      UPDATE_POLL_INTERVAL: ${UPDATE_POLL_INTERVAL:-300}
+      COMPOSE_FILE: /app/docker-compose.yml
+      COMPOSE_PROJECT_DIR: /app
+      UPDATE_HEALTH_URL: http://api:8080/health
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/app:ro
+    ports:
+      - "127.0.0.1:18091:8089"
+    depends_on: [api]
+    restart: unless-stopped
+    logging: *logging
+
   telegram-proxy:
     build:
       context: ./api
@@ -118,10 +137,11 @@ services:
   nginx:
     image: nginx:1.27-alpine
     environment:
-      NGINX_ENVSUBST_FILTER: API_UPSTREAM|WEB_UPSTREAM|TG_UPSTREAM|TLS_CERT|TLS_KEY
+      NGINX_ENVSUBST_FILTER: API_UPSTREAM|WEB_UPSTREAM|TG_UPSTREAM|UPDATE_UPSTREAM|TLS_CERT|TLS_KEY
       API_UPSTREAM: api:8080
       WEB_UPSTREAM: web:80
       TG_UPSTREAM: telegram-proxy:8080
+      UPDATE_UPSTREAM: update:8089
       TLS_CERT: /etc/nginx/certs/server.crt
       TLS_KEY: /etc/nginx/certs/server.key
     ports: ["80:80", "443:443"]

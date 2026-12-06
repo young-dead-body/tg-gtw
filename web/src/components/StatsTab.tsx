@@ -41,29 +41,30 @@ export function StatsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-semibold text-slate-900">Статистика входов</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1 sm:gap-2">
           <button
             type="button"
             onClick={handleExport}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Экспорт CSV
+            CSV
           </button>
           <button
             type="button"
             onClick={printPage}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Печать (PDF)
+            PDF
           </button>
         </div>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Desktop table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
@@ -102,6 +103,33 @@ export function StatsTab() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile card list */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {items.map((s) => (
+          <div key={s.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="min-w-0">
+                <p className="text-xs text-slate-400">{s.login_at}</p>
+                <p className="truncate text-sm font-medium text-slate-900">{s.user_id}</p>
+                <p className="text-xs text-slate-500">
+                  {[s.country, s.city].filter(Boolean).join(" · ") || "—"} · IP: {s.ip}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {[s.browser, s.os, s.device].filter(Boolean).join(" / ") || "—"}
+                </p>
+              </div>
+              <span
+                className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  s.auth_error ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
+                }`}
+              >
+                {s.auth_error ? s.auth_error : "успешно"}
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

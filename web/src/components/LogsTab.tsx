@@ -55,13 +55,13 @@ export function LogsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-semibold text-slate-900">Аудит-лог</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1 sm:gap-2">
           <select
             value={action}
             onChange={(e) => setAction(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs sm:px-3 sm:text-sm"
           >
             <option value="">Все действия</option>
             {ACTIONS.map((a) => (
@@ -73,23 +73,24 @@ export function LogsTab() {
           <button
             type="button"
             onClick={handleExport}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Экспорт CSV
+            CSV
           </button>
           <button
             type="button"
             onClick={printPage}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 sm:px-3 sm:text-sm"
           >
-            Печать (PDF)
+            PDF
           </button>
         </div>
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Desktop table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
@@ -117,6 +118,24 @@ export function LogsTab() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile card list */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {items.map((l) => (
+          <div key={l.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="min-w-0">
+                <p className="text-xs text-slate-400">{l.created_at}</p>
+                <p className="text-sm font-medium text-slate-900">{l.action}</p>
+                <p className="text-xs text-slate-500">
+                  {l.user_id ?? "—"} · {l.entity_type}{l.entity_id ? ` #${l.entity_id}` : ""}
+                </p>
+                <p className="text-xs text-slate-400">{l.ip || "—"}</p>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

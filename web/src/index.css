@@ -1,3 +1,28 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Print styles for PDF export */
+@media print {
+  header, nav, button, .fixed, .sticky, [role="dialog"] {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    font-size: 11pt;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th, td {
+    border: 1px solid #e2e8f0;
+    padding: 4px 8px;
+    text-align: left;
+    font-size: 10pt;
+  }
+  th {
+    background: #f8fafc !important;
+    -webkit-print-color-adjust: exact;
+  }
+}
