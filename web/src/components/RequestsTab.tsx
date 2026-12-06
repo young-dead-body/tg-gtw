@@ -40,16 +40,16 @@ export function RequestsTab() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-base font-semibold text-slate-900">
-        Заявки на доступ {pending.length > 0 && `(${pending.length})`}
+      <h2 className="text-lg font-bold text-slate-900">
+        Заявки на доступ {pending.length > 0 && <span className="ml-1 text-brand-500">({pending.length})</span>}
       </h2>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm font-medium text-red-500">{error}</p>}
 
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card md:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+          <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-400">
             <tr>
               <th className="px-4 py-2">ФИО</th>
               <th className="px-4 py-2">Email</th>
@@ -72,23 +72,23 @@ export function RequestsTab() {
                   {[r.department, r.position].filter(Boolean).join(" / ") || "—"}
                 </td>
                 <td className="px-4 py-2">{r.reason || "—"}</td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-2.5">
                   {r.status === "pending" ? (
-                    <span className="text-amber-600">на рассмотрении</span>
+                    <span className="badge-warning">на рассмотрении</span>
                   ) : r.status === "approved" ? (
-                    <span className="text-green-600">одобрена</span>
+                    <span className="badge-success">одобрена</span>
                   ) : (
-                    <span className="text-red-600">отклонена</span>
+                    <span className="badge-error">отклонена</span>
                   )}
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-2.5">
                   {r.status === "pending" ? (
                     <div className="flex gap-2">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleReview(r, "approved")}
-                        className="text-green-600 hover:underline disabled:opacity-60"
+                        className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-40"
                       >
                         Одобрить
                       </button>
@@ -96,7 +96,7 @@ export function RequestsTab() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleReview(r, "rejected")}
-                        className="text-red-600 hover:underline disabled:opacity-60"
+                        className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-100 disabled:opacity-40"
                       >
                         Отклонить
                       </button>
@@ -114,26 +114,26 @@ export function RequestsTab() {
       {/* Mobile card list */}
       <div className="flex flex-col gap-2 md:hidden">
         {requests.map((r) => (
-          <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+          <div key={r.id} className="card p-4">
             <div className="flex items-start justify-between">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">
+                <p className="truncate text-sm font-semibold text-slate-900">
                   {r.last_name} {r.first_name}
                 </p>
-                <p className="text-xs text-slate-500">{r.email}</p>
+                <p className="text-xs text-slate-400">{r.email}</p>
                 {telegramEnabled && r.telegram && <p className="text-xs text-slate-400">{r.telegram}</p>}
                 <p className="text-xs text-slate-400">
                   {[r.department, r.position].filter(Boolean).join(" / ") || "—"}
                 </p>
-                {r.reason && <p className="mt-1 text-xs text-slate-500">Причина: {r.reason}</p>}
+                {r.reason && <p className="mt-1 text-xs text-slate-400">Причина: {r.reason}</p>}
               </div>
               <span
-                className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                className={`badge ml-2 shrink-0 ${
                   r.status === "pending"
-                    ? "bg-amber-100 text-amber-700"
+                    ? "badge-warning"
                     : r.status === "approved"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
+                      ? "badge-success"
+                      : "badge-error"
                 }`}
               >
                 {r.status === "pending" ? "на рассмотрении" : r.status === "approved" ? "одобрена" : "отклонена"}
@@ -145,7 +145,7 @@ export function RequestsTab() {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleReview(r, "approved")}
-                  className="flex-1 rounded bg-green-100 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-200 disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-40"
                 >
                   Одобрить
                 </button>
@@ -153,7 +153,7 @@ export function RequestsTab() {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleReview(r, "rejected")}
-                  className="flex-1 rounded bg-red-100 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-200 disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-40"
                 >
                   Отклонить
                 </button>

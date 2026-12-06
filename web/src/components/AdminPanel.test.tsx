@@ -67,7 +67,7 @@ describe("AdminPanel", () => {
         expect.anything(),
       );
     });
-    expect(screen.getByText("Создать")).toBeInTheDocument();
+    expect(screen.getByText("+ Создать")).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Логи" })[0]);
     await waitFor(() => {

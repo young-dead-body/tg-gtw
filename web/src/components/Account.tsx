@@ -35,30 +35,79 @@ export function Account({ user }: { user: User }) {
     finally { setBusy(false); }
   }
   return <main className="mx-auto max-w-3xl space-y-6 p-6">
-    <h1 className="text-2xl font-semibold">Личный кабинет</h1>
-    <p>{user.email}</p>
-    <p role="status">{status}</p>
-    <a href="/tg/" className="inline-block rounded bg-blue-600 px-4 py-2 text-white">Открыть Telegram</a>
-    {user.role === "admin" && <a className="ml-4 text-blue-600 underline" href="/">Админ-панель</a>}
-    <section className="space-y-3"><h2 className="text-lg font-semibold">Активные сессии</h2>
-      <ul className="space-y-2">{sessions.map((s) => <li key={s.id} className="flex items-center justify-between gap-4 rounded border p-3">
-        <span>{s.current ? "Это устройство" : "Другая сессия"} · до {new Date(s.expires_at).toLocaleString("ru-RU")}</span>
-        <button disabled={busy} className="text-red-700 disabled:opacity-50" onClick={() => void action(async () => {
-          await api.del(`/me/sessions/${encodeURIComponent(s.id)}`);
-          if (s.current) window.location.assign("/");
-        })}>Завершить</button>
-      </li>)}</ul>
-      <button disabled={busy} className="rounded border px-4 py-2" onClick={() => void action(async () => {
-        await api.post("/me/sessions/revoke", {}); window.location.assign("/");
-      })}>Завершить все сессии</button>
+    <div className="card p-6">
+      <h1 className="text-2xl font-bold text-slate-900">Личный кабинет</h1>
+      <p className="mt-1 text-sm font-medium text-brand-600">{user.email}</p>
+      <p role="status" className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+        <span className={`inline-block h-2 w-2 rounded-full ${status.includes("готов") || status.includes("доступен") ? "bg-emerald-500" : status.includes("недоступен") || status.includes("ограничен") || status.includes("истекла") ? "bg-red-500" : "bg-amber-500"}`} />
+        {status}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a href="/tg/" className="btn-primary text-sm">Открыть Telegram</a>
+        {user.role === "admin" && <a className="btn-secondary text-sm" href="/">Админ-панель</a>}
+      </div>
+    </div>
+
+    <section className="card p-6">
+      <h2 className="text-lg font-bold text-slate-900">Активные сессии</h2>
+      <ul className="mt-3 space-y-2">
+        {sessions.map((s) => (
+          <li key={s.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+            <span className="text-sm text-slate-600">
+              {s.current ? (
+                <span className="font-semibold text-brand-600">Это устройство</span>
+              ) : (
+                "Другая сессия"
+              )}{" "}
+              · до {new Date(s.expires_at).toLocaleString("ru-RU")}
+            </span>
+            <button
+              disabled={busy}
+              className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-100 disabled:opacity-40"
+              onClick={() => void action(async () => {
+                await api.del(`/me/sessions/${encodeURIComponent(s.id)}`);
+                if (s.current) window.location.assign("/");
+              })}
+            >
+              Завершить
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        disabled={busy}
+        className="btn-secondary mt-3 text-sm"
+        onClick={() => void action(async () => {
+          await api.post("/me/sessions/revoke", {}); window.location.assign("/");
+        })}
+      >
+        Завершить все сессии
+      </button>
     </section>
-    {features.telegram_bot && <section className="space-y-3"><h2 className="text-lg font-semibold">Привязка Telegram</h2>
-      <p className="text-sm text-slate-600">Получите код и отправьте боту в личном чате команду /link с этим кодом. Код действует 15 минут.</p>
-      <button disabled={busy} className="rounded border px-4 py-2" onClick={() => void action(async () => {
-        const response = await api.post<{ code: string }>("/me/telegram-link", {}); setCode(response.code);
-      })}>Получить код</button>
-      {code && <p className="break-all rounded bg-slate-100 p-3 font-mono">/link {code}</p>}
-    </section>}
-    {error && <p role="alert" className="text-red-600">{error}</p>}
+
+    {features.telegram_bot && (
+      <section className="card p-6">
+        <h2 className="text-lg font-bold text-slate-900">Привязка Telegram</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Получите код и отправьте боту в личном чате команду /link с этим кодом. Код действует 15 минут.
+        </p>
+        <button
+          disabled={busy}
+          className="btn-secondary mt-3 text-sm"
+          onClick={() => void action(async () => {
+            const response = await api.post<{ code: string }>("/me/telegram-link", {}); setCode(response.code);
+          })}
+        >
+          Получить код
+        </button>
+        {code && (
+          <p className="mt-3 break-all rounded-xl bg-brand-50 px-4 py-2.5 font-mono text-sm font-bold text-brand-700">
+            /link {code}
+          </p>
+        )}
+      </section>
+    )}
+
+    {error && <p role="alert" className="text-sm font-medium text-red-500">{error}</p>}
   </main>;
 }
