@@ -10,11 +10,24 @@ import { getConsentInfo, getMe } from "./lib/api-calls";
 import { hasConsent, markConsent } from "./lib/consent";
 import { FeaturesProvider } from "./lib/features";
 import { redirectToTg } from "./lib/navigation";
+import { getStoredTheme, applyTheme } from "./lib/theme";
 import type { User } from "./lib/types";
 
-type View = "landing" | "login" | "register" | "admin";
+type View = "landing" | "login" | "register" | "admin" | "account";
 
 export function App() {
+  // Apply saved theme before first render to avoid flash
+  const saved = getStoredTheme();
+  if (typeof document !== "undefined") {
+    applyTheme(saved);
+    // Listen for system theme changes
+    if (saved === "system" && typeof window !== "undefined" && window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const handler = () => applyTheme("system");
+      mq.addEventListener("change", handler);
+    }
+  }
+
   const [resetToken] = useState(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get("reset");
     return token;
@@ -35,12 +48,9 @@ function AppContent() {
   const [view, setView] = useState<View>("landing");
   const [account, setAccount] = useState<User | null>(null);
   const [admin, setAdmin] = useState<User | null>(null);
+  const [activeAdminTab, setActiveAdminTab] = useState<import("./components/AdminPanel").AdminTab>("dashboard");
   const [documentVersion, setDocumentVersion] = useState("1.0");
   const [consentAccepted, setConsentAccepted] = useState(false);
-  // True when the *authenticated* user has no consent record server-side (the
-  // anonymous-consent linking on login is best-effort, see auth.go
-  // userConsentRequired). The banner must then be shown regardless of the
-  // localStorage flag, and POST /consent records it against the session.
   const [serverConsentRequired, setServerConsentRequired] = useState(false);
 
   useEffect(() => {
@@ -52,11 +62,15 @@ function AppContent() {
         const me = await getMe();
         if (cancelled) return;
         if (new URLSearchParams(window.location.search).get("account") === "1") {
-          setAccount(me.user); setLoading(false); return;
+          setAccount(me.user); setView("account"); setLoading(false); return;
         }
         if (me.user.role === "admin") {
           setAdmin(me.user);
           setView("admin");
+          // Deep-link: /update/ → admin panel with update tab
+          if (window.location.pathname.startsWith("/update")) {
+            setActiveAdminTab("update");
+          }
           setLoading(false);
           return;
         }
@@ -99,21 +113,22 @@ function AppContent() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gradient-hero">
+      <main className="flex min-h-screen items-center justify-center bg-[var(--color-bg)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-300 border-t-brand-600" />
           <p className="text-sm font-medium text-slate-400">Загрузка...</p>
         </div>
       </main>
     );
   }
 
-  if (account) return <Account user={account} />;
+  if (view === "account" && account) return <Account user={account} />;
 
   if (view === "admin" && admin) {
     return (
       <AdminPanel
         admin={admin}
+        initialTab={activeAdminTab}
         onLoggedOut={() => {
           setAdmin(null);
           setView("landing");
@@ -129,8 +144,6 @@ function AppContent() {
           if (result.user.role === "admin") {
             setAdmin(result.user); setView("admin");
           } else if (result.consent_required) {
-            // Account has no consent record yet — ask for it now that the
-            // user is identified, then continue to /tg/.
             setServerConsentRequired(true);
             setView("landing");
           } else {
