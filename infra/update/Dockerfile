@@ -6,9 +6,10 @@ RUN pip install --no-cache-dir --upgrade pip
 WORKDIR /app
 COPY server.py .
 
-# The update service needs the docker CLI to run compose commands.
-# In production the container mounts the Docker socket.
-RUN apk add --no-cache docker-cli docker-cli-compose
+# The update service needs docker CLI to run compose commands, and git to
+# pull the latest source before rebuilding. In production the container
+# mounts the Docker socket and the project directory.
+RUN apk add --no-cache docker-cli docker-cli-compose git
 
 EXPOSE 8089
 ENV PYTHONUNBUFFERED=1
