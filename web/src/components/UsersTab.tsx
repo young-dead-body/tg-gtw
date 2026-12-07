@@ -3,6 +3,7 @@ import { createUser, deleteUser, listUsers, updateUser } from "../lib/api-calls"
 import { api } from "../lib/api";
 import { downloadCsv, printPage } from "../lib/export";
 import { useFeatures } from "../lib/features";
+import { formatDateTime } from "../lib/format";
 import type { CreateUserPayload, UpdateUserPayload, User } from "../lib/types";
 
 interface UserFormState {
@@ -238,7 +239,7 @@ export function UsersTab() {
                     <span className="badge-neutral">отключён</span>
                   )}
                 </td>
-                <td className="px-4 py-2">{u.expires_at || "—"}</td>
+                <td className="px-4 py-2">{formatDateTime(u.expires_at)}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -301,7 +302,7 @@ export function UsersTab() {
                 {u.blocked_at ? "заблокирован" : u.is_active ? "активен" : "отключён"}
               </span>
             </div>
-            {u.expires_at && <p className="mt-1 text-[10px] text-slate-400">Доступ до: {u.expires_at}</p>}
+            {u.expires_at && <p className="mt-1 text-[10px] text-slate-400">Доступ до: {formatDateTime(u.expires_at)}</p>}
             <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
               <button type="button" onClick={() => openEdit(u)} className="rounded-lg bg-brand-50 px-2.5 py-1 text-[11px] font-medium text-brand-600 transition-colors hover:bg-brand-100">Изменить</button>
               <button type="button" onClick={() => void handleToggleBlock(u)} className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-600 transition-colors hover:bg-amber-100">
