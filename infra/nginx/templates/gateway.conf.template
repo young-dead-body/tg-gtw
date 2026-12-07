@@ -213,5 +213,9 @@ add_header Content-Security-Policy "default-src 'self'; script-src 'self' blob: 
             add_header Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()" always;
 add_header Content-Security-Policy "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob: wss://$http_host; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
         }
+
+    location @update_denied {
+        return 302 /;
+    }
     }
 }

@@ -385,6 +385,13 @@ var latestBody = {json.dumps(body_snippet) if body_snippet else '""'};
 
 function el(id) {{ return document.getElementById(id); }}
 
+function formatTime(iso) {{
+  if (!iso) return "—";
+  var d = new Date(iso + (iso.endsWith("Z") ? "" : "Z"));
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString();
+}}
+
 function buildStages(currentStage) {{
   var html = '<div class="stage-list">';
   var found = false;
@@ -458,19 +465,26 @@ function pollStatus() {{
       el("btn-update").textContent = "Обновлений нет";
     }}
     el("row-latest").textContent = s.latest || "—";
-    el("row-published").textContent = s.published_at || "—";
-    el("row-check").textContent = s.last_check || "—";
+    el("row-published").textContent = formatTime(s.published_at);
+    el("row-check").textContent = formatTime(s.last_check);
     if (!s.updating && s.update_stage !== "done" && !s.update_error) {{
       el("modal-container").innerHTML = "";
     }}
   }});
 }}
 
+document.addEventListener('DOMContentLoaded', function() {{
+  // format initial server times to local
+  var pub = el("row-published");
+  if (pub) pub.textContent = formatTime(pub.textContent);
+  var chk = el("row-check");
+  if (chk) chk.textContent = formatTime(chk.textContent);
+
 el("btn-update").onclick = function() {{
   fetch("/update/update", {{method:"POST"}}).then(function(r) {{
     if (r.status === 409) {{ alert("Обновление уже выполняется"); return; }}
     if (!r.ok) {{ alert("Ошибка: " + r.status); return; }}
-    showModal("pull", null);
+    showModal("gitpull", null);
     el("btn-update").disabled = true;
     el("btn-update").innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Обновление…';
     el("status-badge").innerHTML = '<span class="dot"></span>Обновление…';
@@ -486,6 +500,7 @@ el("btn-update").onclick = function() {{
     alert("Ошибка сети: " + e.message);
   }});
 }};
+}});
 
 if (isUpdating && initialStage) {{
   showModal(initialStage, initialError);
