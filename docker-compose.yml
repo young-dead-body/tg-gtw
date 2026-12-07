@@ -102,12 +102,15 @@ services:
     # image's /app/server.py. Run the mounted copy instead.
     command: ["python3", "/app/infra/update/server.py", "--host", "0.0.0.0", "--port", "8089"]
     environment:
-      UPDATE_REPO: ${UPDATE_REPO:-}
       UPDATE_CURRENT_VERSION: ${UPDATE_CURRENT_VERSION:-0.1.0}
       UPDATE_POLL_INTERVAL: ${UPDATE_POLL_INTERVAL:-300}
       COMPOSE_FILE: /app/docker-compose.yml
       COMPOSE_PROJECT_DIR: /app
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-telegram-gateway}
+      # Host path of this compose project. The updater mounts it into a
+      # throwaway docker:cli container that performs the final recreate, so
+      # the recreate is not interrupted by the updater container restarting.
+      HOST_PROJECT_DIR: ${HOST_PROJECT_DIR:-/opt/telegram-gateway}
       UPDATE_HEALTH_URL: http://api:8080/health
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     volumes:

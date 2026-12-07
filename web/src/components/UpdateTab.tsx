@@ -29,6 +29,8 @@ export function UpdateTab() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [optimisticUpdating, setOptimisticUpdating] = useState(false);
+
   const fetchStatus = useCallback(async () => {
     try {
       const data = await api.get<UpdateStatus>("/update/status");
@@ -56,12 +58,14 @@ export function UpdateTab() {
 
   const handleTrigger = async () => {
     setActionError(null);
+    setOptimisticUpdating(true);
     try {
       await api.post("/update/update", {});
       await fetchStatus();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Ошибка сети";
       setActionError(msg);
+      setOptimisticUpdating(false);
     }
   };
 
@@ -89,11 +93,13 @@ export function UpdateTab() {
     );
   }
 
+  const updating = status.updating || optimisticUpdating;
+
   const upToDate = status.latest !== null && status.current === status.latest;
-  const hasUpdate = status.latest !== null && status.current !== status.latest && !status.updating;
+  const hasUpdate = status.latest !== null && status.current !== status.latest && !updating;
 
   const statusBadge = (() => {
-    if (status.updating) return { cls: "badge-warning", text: "Обновление…" };
+    if (status.updating || optimisticUpdating) return { cls: "badge-warning", text: "Обновление…" };
     if (status.update_error) return { cls: "badge-error", text: `Ошибка: ${status.update_error}` };
     if (upToDate) return { cls: "badge-success", text: "Система обновлена" };
     if (hasUpdate) return { cls: "badge-warning", text: `Доступна версия ${status.latest}` };
@@ -129,14 +135,14 @@ export function UpdateTab() {
         </h2>
         <div className="space-y-2 text-sm">
           {[
-            { label: "Текущая", value: status.current },
-            { label: "Доступна", value: status.latest || "—" },
-            { label: "Опубликована", value: status.published_at || "—" },
-            { label: "Проверка", value: status.last_check || "—" },
-          ].map(({ label, value }) => (
-            <div key={label} className="flex justify-between border-b border-slate-100 py-2 last:border-b-0 dark:border-slate-700">
+            { label: "Текущая", value: status.current, cls: "text-emerald-700 dark:text-emerald-300" },
+            { label: "Доступна", value: status.latest || "—", cls: "text-brand-700 dark:text-brand-300" },
+            { label: "Опубликована", value: status.published_at ? new Date(status.published_at + (status.published_at.endsWith("Z") ? "" : "Z")).toLocaleString() : "—", cls: "" },
+            { label: "Проверка", value: status.last_check ? new Date(status.last_check + (status.last_check.endsWith("Z") ? "" : "Z")).toLocaleString() : "—", cls: "" },
+          ].map(({ label, value, cls }, i) => (
+            <div key={label} className={`flex justify-between py-2.5 px-3 text-sm rounded-lg transition-colors ${i % 2 === 0 ? "bg-slate-50 dark:bg-slate-800/50" : "bg-white dark:bg-slate-800/20"} hover:bg-brand-50 dark:hover:bg-brand-950/20 border-l-[3px] ${i === 0 ? "border-emerald-400" : i === 1 ? (hasUpdate ? "border-amber-400" : "border-brand-300") : "border-transparent"}`}>
               <span className="text-slate-500 dark:text-slate-400">{label}</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">{value}</span>
+              <span className={`font-semibold text-slate-900 dark:text-slate-100 ${cls}`}>{value}</span>
             </div>
           ))}
         </div>
@@ -162,11 +168,11 @@ export function UpdateTab() {
         <div className="flex items-center gap-3 flex-wrap">
           <button
             type="button"
-            disabled={!hasUpdate && !status.updating}
+            disabled={!hasUpdate && !updating}
             onClick={handleTrigger}
             className="btn-primary text-sm"
           >
-            {status.updating ? (
+            {updating ? (
               <span className="inline-flex items-center gap-2">
                 <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -192,9 +198,9 @@ export function UpdateTab() {
           )}
         </div>
 
-        {/* Update progress */}
-        {status.updating && (
-          <div className="mt-4 space-y-1">
+        {/* Update progress – shown immediately on click */}
+        {updating && (
+          <div className="mt-4 space-y-1 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
             {["gitpull", "build", "up"].map((stage) => {
               const idx = ["gitpull", "build", "up"].indexOf(stage);
               const currentIdx = ["gitpull", "build", "up", "done", "error"].indexOf(status.update_stage || "");

@@ -11,6 +11,10 @@ COPY server.py .
 # mounts the Docker socket and the project directory.
 RUN apk add --no-cache docker-cli docker-cli-compose git
 
+# The project directory is bind-mounted from the host; mark it as safe
+# for git operations regardless of the host-side uid/ownership.
+RUN git config --global --add safe.directory /app
+
 EXPOSE 8089
 ENV PYTHONUNBUFFERED=1
 

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import socket
 import subprocess
 import threading
 import time
@@ -12,11 +13,19 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 # ---- configuration ----------------------------------------------------------
-REPO = os.getenv("UPDATE_REPO", "")
+# The single public repo — same for all deployments.
+REPO = "young-dead-body/tg-gtw"
 CURRENT_VERSION = os.getenv("UPDATE_CURRENT_VERSION", "0.1.0")
 POLL_INTERVAL = int(os.getenv("UPDATE_POLL_INTERVAL", "300"))  # 5 minutes
 COMPOSE_FILE = os.getenv("COMPOSE_FILE", "docker-compose.yml")
 COMPOSE_PROJECT = os.getenv("COMPOSE_PROJECT_DIR", "/app")
+# Absolute path of the compose project on the *host*. Needed to bind-mount the
+# project into a throwaway `docker:cli` container that performs the final
+# stack recreate, so the recreate survives the updater container being replaced.
+HOST_PROJECT_DIR = os.getenv("HOST_PROJECT_DIR", "/opt/telegram-gateway")
+# Compose project name; must match the running stack so we never spawn a
+# separate "app" stack.
+COMPOSE_PROJECT_NAME = os.getenv("COMPOSE_PROJECT_NAME") or "telegram-gateway"
 HEALTH_URL = os.getenv("UPDATE_HEALTH_URL", "http://api:8080/health")
 
 # ---- state ------------------------------------------------------------------
@@ -93,9 +102,8 @@ def compose(*args: str) -> subprocess.CompletedProcess:
     # COMPOSE_PROJECT_DIR is the project directory (cwd / compose-file base),
     # NOT a valid project name. Use the real project name explicitly so the
     # updater targets the running stack instead of spawning an "app" stack.
-    project = os.getenv("COMPOSE_PROJECT_NAME") or "telegram-gateway"
     return subprocess.run(
-        ["docker", "compose", "-f", COMPOSE_FILE, "-p", project, *args],
+        ["docker", "compose", "-f", COMPOSE_FILE, "-p", COMPOSE_PROJECT_NAME, *args],
         capture_output=True, text=True, timeout=600, cwd=COMPOSE_PROJECT,
     )
 
@@ -110,13 +118,35 @@ def trigger_update() -> None:
         state["update_error"] = None
 
     try:
-        # 1. Pull latest source from git
+        # 1. Pull latest source from git. Stash any local modifications
+        #    (hotfixes applied directly on the server) so the fast-forward
+        #    can proceed; try to re-apply them afterwards.
+        subprocess.run(
+            ["git", "stash", "push", "-m", "update-auto-stash"],
+            capture_output=True, timeout=30, cwd=COMPOSE_PROJECT,
+        )
         git = subprocess.run(
             ["git", "pull", "--ff-only"],
             capture_output=True, text=True, timeout=120, cwd=COMPOSE_PROJECT,
         )
         if git.returncode != 0:
+            # Try to restore stash on failure
+            subprocess.run(
+                ["git", "stash", "pop"],
+                capture_output=True, timeout=30, cwd=COMPOSE_PROJECT,
+            )
             raise RuntimeError(f"git pull failed: {git.stderr or git.stdout}")
+        # Re-apply local modifications (may produce conflicts; non-fatal)
+        stash_pop = subprocess.run(
+            ["git", "stash", "pop"],
+            capture_output=True, timeout=30, cwd=COMPOSE_PROJECT,
+        )
+        if stash_pop.returncode != 0:
+            # If pop fails (conflicts), drop the stash and continue with upstream
+            subprocess.run(
+                ["git", "stash", "drop"],
+                capture_output=True, timeout=10, cwd=COMPOSE_PROJECT,
+            )
         with state_lock:
             state["update_stage"] = "build"
         # 2. Rebuild images (--pull ensures base images are fresh)
@@ -125,10 +155,42 @@ def trigger_update() -> None:
             raise RuntimeError(f"build failed: {build.stderr or build.stdout}")
         with state_lock:
             state["update_stage"] = "up"
-        # 3. Recreate changed services
-        up = compose("up", "-d", "--remove-orphans")
-        if up.returncode != 0:
-            raise RuntimeError(f"up failed: {up.stderr or up.stdout}")
+        # 3. Recreate the whole stack from a throwaway container built from
+        #    this same updater image (it ships docker + compose). Running
+        #    `docker compose up` directly from this process would kill us
+        #    mid-flight when compose recreates the `update` container itself
+        #    (it must stop the old one before starting the new one). That left
+        #    api/web/nginx in the `Created` state and the site returned 502.
+        #
+        #    CRITICAL: bind-mount source paths in compose are resolved by the
+        #    HOST docker daemon, not inside this helper container. So the
+        #    project MUST be mounted at the same absolute path it has on the
+        #    host (HOST_PROJECT_DIR), and compose must be pointed at that path.
+        #    Mounting it at a different path (e.g. /app) makes compose emit
+        #    /app/... sources that do not exist on the host, and file mounts
+        #    like ./infra/nginx/nginx.conf fail with "not a directory".
+        helper_image = subprocess.run(
+            ["docker", "inspect", socket.gethostname(),
+             "--format", "{{.Config.Image}}"],
+            capture_output=True, text=True, timeout=30,
+        ).stdout.strip() or "telegram-gateway-update:latest"
+        host_compose = os.path.join(HOST_PROJECT_DIR, os.path.basename(COMPOSE_FILE))
+        recreate = subprocess.run(
+            [
+                "docker", "run", "-d", "--rm",
+                "--entrypoint", "docker",
+                "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                "-v", f"{HOST_PROJECT_DIR}:{HOST_PROJECT_DIR}",
+                "-w", HOST_PROJECT_DIR,
+                helper_image, "compose", "-f", host_compose,
+                "-p", COMPOSE_PROJECT_NAME,
+                "up", "-d", "--force-recreate", "--remove-orphans",
+                "api", "web", "nginx", "telegram-proxy", "update",
+            ],
+            capture_output=True, text=True, timeout=600,
+        )
+        if recreate.returncode != 0:
+            raise RuntimeError(f"up failed: {recreate.stderr or recreate.stdout}")
         # 4. Update current version (best-effort from latest)
         with state_lock:
             if state["latest"]:
@@ -283,10 +345,14 @@ body{{font:16px/1.6 'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'S
 .card{{background:rgba(255,255,255,.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.3);border-radius:1rem;padding:1.5rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.06)}}
 .card h2{{font-size:.9375rem;font-weight:700;margin-bottom:.75rem}}
 .card h3{{font-size:.875rem;font-weight:600;margin-bottom:.5rem}}
-.row{{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid rgba(139,92,246,.1);font-size:.875rem}}
-.row:last-child{{border-bottom:none}}
+.row{{display:flex;justify-content:space-between;padding:.5rem .75rem;border-left:3px solid transparent;font-size:.875rem;border-radius:.375rem;margin-bottom:1px;transition:background .15s}}
+.row:nth-child(even){{background:rgba(139,92,246,.04)}}
+.row:nth-child(odd){{background:rgba(255,255,255,.4)}}
+.row:hover{{background:rgba(139,92,246,.08);border-left-color:var(--brand-300)}}
 .label{{color:#6b7280}}
 .value{{font-weight:600}}
+.value.available{{color:var(--brand-600)}}
+.value.current{{color:#065f46}}
 .badge{{display:inline-flex;align-items:center;gap:.375rem;padding:.25rem .75rem;border-radius:999px;font-size:.75rem;font-weight:600}}
 .badge.ok{{background:#d1fae5;color:#065f46}}
 .badge.update{{background:#dbeafe;color:#1e3a5f}}
@@ -351,8 +417,8 @@ body{{font:16px/1.6 'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'S
   </div>
   <div class="card">
     <h2>Версии</h2>
-    <div class="row"><span class="label">Текущая</span><span class="value" id="row-current">{escape(current)}</span></div>
-    <div class="row"><span class="label">Доступна</span><span class="value" id="row-latest">{escape(latest or '—')}</span></div>
+    <div class="row"><span class="label">Текущая</span><span class="value current" id="row-current">{escape(current)}</span></div>
+    <div class="row"><span class="label">Доступна</span><span class="value available" id="row-latest">{escape(latest or '—')}</span></div>
     <div class="row"><span class="label">Опубликована</span><span class="value" id="row-published">{escape(published_at or '—')}</span></div>
     <div class="row"><span class="label">Проверка</span><span class="value" id="row-check">{escape(last_check or '—')}</span></div>
   </div>
@@ -453,7 +519,7 @@ function pollStatus() {{
     if (s.latest_body) {{ var b = s.latest_body; latestBody = b.replace(/\\[([^\\]]*)]\\([^\\)]*\\)/g,'$1').replace(/^#+\\s*/gm,'').replace(/[*`~_]/g,'').substring(0,600); }}
     if (s.latest) latestVer = s.latest;
     if (s.updating) {{
-      showModal(s.update_stage || "pull", s.update_error);
+      showModal(s.update_stage || "gitpull", s.update_error);
       el("btn-update").textContent = "Обновление…";
     }} else if (s.update_error) {{
       showModal(s.update_stage || "error", s.update_error);
@@ -481,14 +547,14 @@ document.addEventListener('DOMContentLoaded', function() {{
   if (chk) chk.textContent = formatTime(chk.textContent);
 
 el("btn-update").onclick = function() {{
+  showModal("gitpull", null);
+  el("btn-update").disabled = true;
+  el("btn-update").innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Обновление…';
+  el("status-badge").innerHTML = '<span class="dot"></span>Обновление…';
+  el("status-badge").className = "badge updating";
   fetch("/update/update", {{method:"POST"}}).then(function(r) {{
-    if (r.status === 409) {{ alert("Обновление уже выполняется"); return; }}
-    if (!r.ok) {{ alert("Ошибка: " + r.status); return; }}
-    showModal("gitpull", null);
-    el("btn-update").disabled = true;
-    el("btn-update").innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Обновление…';
-    el("status-badge").innerHTML = '<span class="dot"></span>Обновление…';
-    el("status-badge").className = "badge updating";
+    if (r.status === 409) {{ showModal("error", "Обновление уже выполняется"); return; }}
+    if (!r.ok) {{ showModal("error", "Ошибка сервера: " + r.status); return; }}
     var interval = setInterval(function() {{
       fetch("/update/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
         if (!s.updating) {{ clearInterval(interval); }}
@@ -497,7 +563,7 @@ el("btn-update").onclick = function() {{
     }}, 2000);
     setTimeout(function() {{ clearInterval(interval); }}, 600000);
   }}).catch(function(e) {{
-    alert("Ошибка сети: " + e.message);
+    showModal("error", "Ошибка сети: " + e.message);
   }});
 }};
 }});
