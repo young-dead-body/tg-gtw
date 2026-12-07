@@ -5,6 +5,7 @@ import { downloadCsv, printPage } from "../lib/export";
 import { useFeatures } from "../lib/features";
 import { formatDateTime } from "../lib/format";
 import type { CreateUserPayload, UpdateUserPayload, User } from "../lib/types";
+import { Skeleton, SkeletonRow } from "./Skeleton";
 
 interface UserFormState {
   first_name: string;
@@ -32,21 +33,54 @@ const emptyForm: UserFormState = {
   expires_at: "",
 };
 
+function UsersSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Загрузка пользователей">
+      <div className="hidden overflow-hidden rounded-[6px] border border-line bg-surface md:block">
+        <div className="border-b border-line bg-elevated px-4 py-3">
+          <Skeleton className="h-3 w-32" />
+        </div>
+        <div className="divide-y divide-line">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <SkeletonRow key={i} columns={6} />
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 md:hidden">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="card space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function UsersTab() {
   const { telegram_bot: telegramEnabled } = useFeatures();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<UserFormState | null>(null);
   const [editing, setEditing] = useState<User | null>(null);
   const [linkCode, setLinkCode] = useState<{ email: string; code: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setUsers((await listUsers()).users);
       setError(null);
     } catch {
       setError("Не удалось загрузить пользователей");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -149,6 +183,15 @@ export function UsersTab() {
     }
   };
 
+  const handleTelegramLink = (user: User) => {
+    setBusy(true);
+    setError(null);
+    void api.post<{ code: string }>(`/users/${user.id}/telegram-link`, {})
+      .then((result) => setLinkCode({ email: user.email, code: result.code }))
+      .catch(() => setError("Не удалось получить код привязки"))
+      .finally(() => setBusy(false));
+  };
+
   const handleExport = () => {
     const headers = telegramEnabled
       ? ["Email", "ФИО", "Telegram", "Отдел", "Должность", "Роль", "Активен", "Заблокирован"]
@@ -171,162 +214,159 @@ export function UsersTab() {
     downloadCsv("users.csv", headers, rows);
   };
 
+  const actionBtn = "inline-flex min-h-8 items-center rounded-[3px] border border-line bg-surface px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] transition-colors duration-150";
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-bold text-slate-900">Пользователи</h2>
+        <h2 className="font-mono text-sm font-bold uppercase tracking-[0.06em] text-ink">Пользователи</h2>
         <div className="flex flex-wrap gap-1 sm:gap-2">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="btn-secondary text-xs"
-          >
+          <button type="button" onClick={handleExport} className="btn-secondary">
             CSV
           </button>
-          <button
-            type="button"
-            onClick={printPage}
-            className="btn-secondary text-xs"
-          >
+          <button type="button" onClick={printPage} className="btn-secondary">
             PDF
           </button>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="btn-primary text-xs"
-          >
+          <button type="button" onClick={openCreate} className="btn-primary">
             + Создать
           </button>
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {linkCode && <div className="animate-scale-in rounded-2xl border border-brand-200 bg-brand-50/80 p-4 backdrop-blur-sm">
-        <p className="text-sm font-medium text-brand-800">Код привязки для {linkCode.email} действует 15 минут. Передайте его сотруднику лично: в личном чате с ботом нужно отправить эту команду.</p>
-        <p className="mt-2 break-all rounded-xl bg-white/80 px-4 py-2 font-mono text-sm font-bold text-brand-700">/link {linkCode.code}</p>
-        <button type="button" className="mt-2 text-sm font-medium text-brand-600 underline decoration-brand-300 underline-offset-2 transition-colors hover:text-brand-700" onClick={() => setLinkCode(null)}>Скрыть код</button>
-      </div>}
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-error px-3 py-2 text-sm text-error">
+          <span>{error}</span>
+          <button type="button" onClick={() => void load()} className="font-mono text-[10px] font-semibold uppercase underline underline-offset-2">Повторить</button>
+        </div>
+      )}
 
-      {/* Desktop: table */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card md:block">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <tr>
-              <th className="px-4 py-2">Email</th>
-              <th className="px-4 py-2">ФИО</th>
-              {telegramEnabled && <th className="px-4 py-2">Telegram</th>}
-              <th className="px-4 py-2">Роль</th>
-              <th className="px-4 py-2">Статус</th>
-              <th className="px-4 py-2">Срок</th>
-              <th className="px-4 py-2">Действия</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-2">{u.email}</td>
-                <td className="px-4 py-2">
-                  {u.last_name} {u.first_name}
-                </td>
-                {telegramEnabled && <td className="px-4 py-2">{u.telegram || "—"}</td>}
-                <td className="px-4 py-2">{u.role}</td>
-                <td className="px-4 py-2.5">
-                  {u.blocked_at ? (
-                    <span className="badge-error">заблокирован</span>
-                  ) : u.is_active ? (
-                    <span className="badge-success">активен</span>
-                  ) : (
-                    <span className="badge-neutral">отключён</span>
-                  )}
-                </td>
-                <td className="px-4 py-2">{formatDateTime(u.expires_at)}</td>
-                <td className="px-4 py-2.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(u)}
-                      className="rounded-lg bg-brand-50 px-2 py-1 text-xs font-medium text-brand-600 transition-colors hover:bg-brand-100"
-                    >
-                      Изменить
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleBlock(u)}
-                      className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-100"
-                    >
-                      {u.blocked_at ? "Разблокировать" : "Заблокировать"}
-                    </button>
-                    {telegramEnabled && <button type="button" disabled={busy || !u.is_active} className="rounded-lg bg-brand-50 px-2 py-1 text-xs font-medium text-brand-600 transition-colors hover:bg-brand-100 disabled:opacity-40" onClick={() => {
-                      setBusy(true); setError(null);
-                      void api.post<{ code: string }>(`/users/${u.id}/telegram-link`, {})
-                        .then((result) => setLinkCode({ email: u.email, code: result.code }))
-                        .catch(() => setError("Не удалось получить код привязки"))
-                        .finally(() => setBusy(false));
-                    }}>Привязать Telegram</button>}
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(u)}
-                      className="rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-100"
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {linkCode && (
+        <div className="animate-fade-in rounded-[6px] border border-accent bg-surface p-4">
+          <p className="text-sm font-medium text-ink">
+            Код привязки для {linkCode.email} действует 15 минут. Передайте его сотруднику лично:
+            в личном чате с ботом нужно отправить эту команду.
+          </p>
+          <p className="mt-2 break-all rounded-[4px] border border-line bg-active px-3 py-2 font-mono text-sm font-bold text-accent">/link {linkCode.code}</p>
+          <button type="button" className="mt-2 font-mono text-[11px] font-medium text-accent underline underline-offset-2 hover:text-ink" onClick={() => setLinkCode(null)}>Скрыть код</button>
+        </div>
+      )}
 
-      {/* Mobile card list */}
-      <div className="flex flex-col gap-2 md:hidden">
-        {users.map((u) => (
-          <div key={u.id} className="card p-4">
-            <div className="flex items-start justify-between">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-900">{u.email}</p>
-                <p className="text-xs text-slate-400">
-                  {u.last_name} {u.first_name} · {u.role}
-                </p>
-                {telegramEnabled && u.telegram && <p className="text-xs text-slate-400">{u.telegram}</p>}
-              </div>
-              <span
-                className={`badge ml-2 shrink-0 ${
-                  u.blocked_at
-                    ? "badge-error"
-                    : u.is_active
-                      ? "badge-success"
-                      : "badge-neutral"
-                }`}
-              >
-                {u.blocked_at ? "заблокирован" : u.is_active ? "активен" : "отключён"}
-              </span>
-            </div>
-            {u.expires_at && <p className="mt-1 text-[10px] text-slate-400">Доступ до: {formatDateTime(u.expires_at)}</p>}
-            <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
-              <button type="button" onClick={() => openEdit(u)} className="rounded-lg bg-brand-50 px-2.5 py-1 text-[11px] font-medium text-brand-600 transition-colors hover:bg-brand-100">Изменить</button>
-              <button type="button" onClick={() => void handleToggleBlock(u)} className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-600 transition-colors hover:bg-amber-100">
-                {u.blocked_at ? "Разблокировать" : "Заблокировать"}
-              </button>
-              {telegramEnabled && (
-                <button type="button" disabled={busy || !u.is_active} className="rounded-lg bg-brand-50 px-2.5 py-1 text-[11px] font-medium text-brand-600 transition-colors hover:bg-brand-100 disabled:opacity-40" onClick={() => {
-                  setBusy(true); setError(null);
-                  void api.post<{ code: string }>(`/users/${u.id}/telegram-link`, {})
-                    .then((result) => setLinkCode({ email: u.email, code: result.code }))
-                    .catch(() => setError("Не удалось получить код привязки"))
-                    .finally(() => setBusy(false));
-                }}>Привязать TG</button>
-              )}
-              <button type="button" onClick={() => void handleDelete(u)} className="rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-100">Удалить</button>
-            </div>
+      {loading ? (
+        <UsersSkeleton />
+      ) : users.length === 0 ? (
+        <div className="card p-6 text-center text-sm text-ink-2">Пользователи не найдены</div>
+      ) : (
+        <>
+          {/* Desktop: table */}
+          <div className="hidden overflow-hidden rounded-[6px] border border-line bg-surface md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-elevated font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2">Email</th>
+                  <th scope="col" className="px-4 py-2">ФИО</th>
+                  {telegramEnabled && <th scope="col" className="px-4 py-2">Telegram</th>}
+                  <th scope="col" className="px-4 py-2">Роль</th>
+                  <th scope="col" className="px-4 py-2">Статус</th>
+                  <th scope="col" className="px-4 py-2">Срок</th>
+                  <th scope="col" className="px-4 py-2">Действия</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} className="border-b border-line last:border-0 hover:bg-hover">
+                    <td className="px-4 py-2 font-mono text-xs">{u.email}</td>
+                    <td className="px-4 py-2">
+                      {u.last_name} {u.first_name}
+                    </td>
+                    {telegramEnabled && <td className="px-4 py-2 font-mono text-xs">{u.telegram || "—"}</td>}
+                    <td className="px-4 py-2 font-mono text-xs uppercase">{u.role}</td>
+                    <td className="px-4 py-2.5">
+                      {u.blocked_at ? (
+                        <span className="badge-error">заблокирован</span>
+                      ) : u.is_active ? (
+                        <span className="badge-success">активен</span>
+                      ) : (
+                        <span className="badge-neutral">отключён</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2 font-mono text-xs text-ink-2">{formatDateTime(u.expires_at)}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => openEdit(u)} className={`${actionBtn} text-accent hover:border-accent`}>
+                          Изменить
+                        </button>
+                        <button type="button" onClick={() => void handleToggleBlock(u)} className={`${actionBtn} text-warning hover:border-warning`}>
+                          {u.blocked_at ? "Разблокировать" : "Заблокировать"}
+                        </button>
+                        {telegramEnabled && (
+                          <button type="button" disabled={busy || !u.is_active} className={`${actionBtn} text-accent hover:border-accent disabled:opacity-40`} onClick={() => handleTelegramLink(u)}>
+                            Привязать Telegram
+                          </button>
+                        )}
+                        <button type="button" onClick={() => void handleDelete(u)} className={`${actionBtn} text-error hover:border-error`}>
+                          Удалить
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
+
+          {/* Mobile card list */}
+          <div className="flex flex-col gap-2 md:hidden">
+            {users.map((u) => (
+              <div key={u.id} className="card p-4">
+                <div className="flex items-start justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-semibold text-ink">{u.email}</p>
+                    <p className="text-xs text-ink-2">
+                      {u.last_name} {u.first_name} · {u.role}
+                    </p>
+                    {telegramEnabled && u.telegram && <p className="font-mono text-xs text-muted">{u.telegram}</p>}
+                  </div>
+                  <span
+                    className={`badge ml-2 shrink-0 ${
+                      u.blocked_at
+                        ? "badge-error"
+                        : u.is_active
+                          ? "badge-success"
+                          : "badge-neutral"
+                    }`}
+                  >
+                    {u.blocked_at ? "заблокирован" : u.is_active ? "активен" : "отключён"}
+                  </span>
+                </div>
+                {u.expires_at && <p className="mt-1 font-mono text-[10px] text-muted">Доступ до: {formatDateTime(u.expires_at)}</p>}
+                <div className="mt-2 flex flex-wrap gap-1 border-t border-line pt-2">
+                  <button type="button" onClick={() => openEdit(u)} className={`${actionBtn} text-accent`}>Изменить</button>
+                  <button type="button" onClick={() => void handleToggleBlock(u)} className={`${actionBtn} text-warning`}>
+                    {u.blocked_at ? "Разблокировать" : "Заблокировать"}
+                  </button>
+                  {telegramEnabled && (
+                    <button type="button" disabled={busy || !u.is_active} className={`${actionBtn} text-accent disabled:opacity-40`} onClick={() => handleTelegramLink(u)}>
+                      Привязать TG
+                    </button>
+                  )}
+                  <button type="button" onClick={() => void handleDelete(u)} className={`${actionBtn} text-error`}>Удалить</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {form && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[10vh] backdrop-blur-sm">
-          <div className="w-full max-w-lg animate-scale-in rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[var(--color-overlay)] p-4 pt-[10vh]">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-form-title"
+            className="w-full max-w-lg animate-fade-in rounded-[8px] border border-line bg-elevated p-5 sm:p-6"
+          >
+            <h3 id="user-form-title" className="font-mono text-sm font-bold uppercase tracking-[0.06em] text-ink">
+              <span className="mr-1 text-accent" aria-hidden="true">❯</span>
               {editing ? "Редактирование пользователя" : "Новый пользователь"}
             </h3>
             <form
@@ -351,7 +391,7 @@ export function UsersTab() {
               <Field label="Отдел" value={form.department} onChange={(v) => setForm({ ...form, department: v })} />
               <Field label="Должность" value={form.position} onChange={(v) => setForm({ ...form, position: v })} />
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Роль</span>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Роль</span>
                 <select
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
@@ -373,18 +413,10 @@ export function UsersTab() {
                 onChange={(v) => setForm({ ...form, expires_at: v })}
               />
               <div className="col-span-1 mt-2 flex justify-end gap-2 sm:col-span-2">
-                <button
-                  type="button"
-                  onClick={close}
-                  className="btn-secondary"
-                >
+                <button type="button" onClick={close} className="btn-secondary">
                   Отмена
                 </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="btn-primary"
-                >
+                <button type="submit" disabled={busy} className="btn-primary">
                   {busy ? "Сохранение..." : "Сохранить"}
                 </button>
               </div>
@@ -407,7 +439,7 @@ interface FieldProps {
 function Field({ label, value, onChange, type = "text", disabled }: FieldProps) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{label}</span>
       <input
         type={type}
         value={value}

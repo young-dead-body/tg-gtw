@@ -51,7 +51,7 @@ export function ThemeSwitcher() {
     <button
       type="button"
       onClick={cycle}
-      className="rounded-xl p-2 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
       aria-label={labels[theme]}
       title={labels[theme]}
     >

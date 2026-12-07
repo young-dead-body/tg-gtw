@@ -31,12 +31,20 @@ Object.defineProperty(window, "matchMedia", {
   value: (query: string) => ({
     matches: false,
     media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
+    addEventListener: () => {
+      /* jsdom stub */
+    },
+    removeEventListener: () => {
+      /* jsdom stub */
+    },
+    addListener: () => {
+      /* jsdom legacy stub */
+    },
+    removeListener: () => {
+      /* jsdom legacy stub */
+    },
     onchange: null,
-    dispatchEvent: (_e: Event) => false,
+    dispatchEvent: () => false,
   }),
   configurable: true,
   writable: true,

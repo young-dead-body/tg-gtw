@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { ApiClientError } from "../lib/api";
 import { register } from "../lib/api-calls";
 import { useFeatures } from "../lib/features";
+import { Skeleton } from "./Skeleton";
 
 const TELEGRAM_REGEXP = /^@?[a-zA-Z0-9_]{5,32}$/;
 const EMAIL_REGEXP = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,6 +67,7 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const errors = validate();
     setFieldErrors(errors);
     setFormError(null);
@@ -103,25 +105,21 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
 
   if (submittedEmail) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gradient-hero px-4">
-        <div className="w-full max-w-md animate-scale-in">
-          <div className="card p-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
-              <svg className="h-7 w-7 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+      <main className="flex min-h-screen items-center justify-center bg-bg px-3 sm:px-4">
+        <div className="w-full max-w-[440px] animate-fade-in">
+          <div className="card p-6 text-center sm:p-8">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[6px] border border-success text-success">
+              <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-slate-900">Заявка отправлена</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-500">
+            <h1 className="text-2xl font-bold text-ink">Заявка отправлена</h1>
+            <p className="mt-3 text-sm leading-relaxed text-ink-2">
               Заявка на доступ для{" "}
-              <span className="font-semibold text-brand-600">{submittedEmail}</span>{" "}
+              <span className="font-mono font-semibold text-accent">{submittedEmail}</span>{" "}
               отправлена администратору. После одобрения вы сможете войти в систему.
             </p>
-            <button
-              type="button"
-              onClick={onBack}
-              className="btn-primary mt-6"
-            >
+            <button type="button" onClick={onBack} className="btn-primary mt-6">
               На главную
             </button>
           </div>
@@ -131,24 +129,21 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-hero px-4 py-10">
-      <div className="w-full max-w-lg animate-scale-in">
-        <div className="card p-6 sm:p-8">
+    <main className="flex min-h-screen items-center justify-center bg-bg px-3 py-10 sm:px-4">
+      <div className="w-full max-w-lg animate-fade-in">
+        <div className="card p-5 sm:p-6">
           {/* Back button */}
-          <button
-            type="button"
-            onClick={onBack}
-            className="btn-ghost mb-4 -ml-2 text-xs"
-          >
-            <svg className="mr-1 h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+          <button type="button" onClick={onBack} className="btn-ghost mb-4 -ml-2">
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
             </svg>
             На главную
           </button>
 
           <div className="mb-6">
-            <h1 className="text-2xl font-bold text-slate-900">Регистрация</h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mb-1 font-mono text-[11px] text-muted">❯ ~/tg-gtw/register</p>
+            <h1 className="text-2xl font-bold text-ink">Регистрация</h1>
+            <p className="mt-1 text-sm text-ink-2">
               Заполните заявку — администратор рассмотрит её вручную.
             </p>
           </div>
@@ -202,8 +197,8 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
               <Field label="Должность" value={values.position} onChange={setField("position")} />
             </div>
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Причина доступа <span className="text-red-400">*</span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+                Причина доступа <span className="text-error">*</span>
               </span>
               <textarea
                 value={values.reason}
@@ -217,35 +212,30 @@ export function RegisterForm({ onBack }: RegisterFormProps) {
                   });
                 }}
                 rows={3}
+                aria-invalid={!!fieldErrors.reason}
+                aria-describedby={fieldErrors.reason ? "reason-error" : undefined}
                 className="input-field"
                 placeholder="Опишите, для чего вам нужен доступ..."
               />
-              {fieldErrors.reason && <span className="text-sm font-medium text-red-500">{fieldErrors.reason}</span>}
+              {fieldErrors.reason && <span id="reason-error" className="text-sm font-medium text-error">{fieldErrors.reason}</span>}
             </label>
 
             {formError && (
-              <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              <div role="alert" className="rounded-[4px] border border-error px-3 py-2 text-sm font-medium text-error">
                 {formError}
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary mt-2"
-            >
-              {submitting ? (
-                <>
-                  <svg className="mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  Отправка...
-                </>
-              ) : (
-                "Отправить заявку"
-              )}
-            </button>
+            {submitting ? (
+              <div className="mt-2 space-y-2" aria-busy="true" aria-label="Отправка заявки">
+                <Skeleton className="h-10 w-full" />
+                <p className="text-center font-mono text-[11px] text-muted">отправка…</p>
+              </div>
+            ) : (
+              <button type="submit" className="btn-primary mt-2">
+                Отправить заявку
+              </button>
+            )}
           </form>
         </div>
       </div>
@@ -264,18 +254,21 @@ interface FieldProps {
 }
 
 function Field({ label, value, onChange, error, type = "text", placeholder, autoComplete }: FieldProps) {
+  const errorId = `${label.replace(/\s+/g, "-")}-error`;
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{label}</span>
       <input
         type={type}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
         className="input-field"
       />
-      {error && <span className="text-sm font-medium text-red-500">{error}</span>}
+      {error && <span id={errorId} className="text-sm font-medium text-error">{error}</span>}
     </label>
   );
 }

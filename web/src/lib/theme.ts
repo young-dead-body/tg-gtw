@@ -27,6 +27,6 @@ export function applyTheme(theme: Theme): void {
   // Update meta theme-color for mobile status bar
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", resolved === "dark" ? "#0f0a1a" : "#faf9ff");
+    meta.setAttribute("content", resolved === "dark" ? "#080b0e" : "#f5f7f6");
   }
 }
