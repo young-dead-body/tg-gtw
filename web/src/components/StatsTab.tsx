@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listStats } from "../lib/api-calls";
 import { downloadCsv, printPage } from "../lib/export";
+import { formatDateTime } from "../lib/format";
 import type { StatsItem } from "../lib/types";
 
 export function StatsTab() {
@@ -82,7 +83,7 @@ export function StatsTab() {
           <tbody>
             {items.map((s) => (
               <tr key={s.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-2">{s.login_at}</td>
+                <td className="px-4 py-2">{formatDateTime(s.login_at)}</td>
                 <td className="px-4 py-2">{s.user_id}</td>
                 <td className="px-4 py-2">{s.ip}</td>
                 <td className="px-4 py-2">
@@ -111,7 +112,7 @@ export function StatsTab() {
           <div key={s.id} className="card p-4">
             <div className="flex items-start justify-between">
               <div className="min-w-0">
-                <p className="text-xs text-slate-400">{s.login_at}</p>
+                <p className="text-xs text-slate-400">{formatDateTime(s.login_at)}</p>
                 <p className="truncate text-sm font-semibold text-slate-900">{s.user_id}</p>
                 <p className="text-xs text-slate-400">
                   {[s.country, s.city].filter(Boolean).join(" · ") || "—"} · IP: {s.ip}

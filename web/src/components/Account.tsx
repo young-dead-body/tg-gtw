@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { formatDateTime } from "../lib/format";
 import type { User } from "../lib/types";
 import { useFeatures } from "../lib/features";
 
@@ -59,7 +60,7 @@ export function Account({ user }: { user: User }) {
               ) : (
                 "Другая сессия"
               )}{" "}
-              · до {new Date(s.expires_at).toLocaleString("ru-RU")}
+              · до {formatDateTime(s.expires_at)}
             </span>
             <button
               disabled={busy}

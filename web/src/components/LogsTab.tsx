@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listLogs } from "../lib/api-calls";
 import { downloadCsv, printPage } from "../lib/export";
+import { formatDateTime } from "../lib/format";
 import type { LogItem } from "../lib/types";
 
 const ACTIONS = [
@@ -105,7 +106,7 @@ export function LogsTab() {
           <tbody>
             {items.map((l) => (
               <tr key={l.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-2">{l.created_at}</td>
+                <td className="px-4 py-2">{formatDateTime(l.created_at)}</td>
                 <td className="px-4 py-2">{l.user_id ?? "—"}</td>
                 <td className="px-4 py-2">{l.action}</td>
                 <td className="px-4 py-2">
@@ -126,7 +127,7 @@ export function LogsTab() {
           <div key={l.id} className="card p-4">
             <div className="flex items-start justify-between">
               <div className="min-w-0">
-                <p className="text-xs text-slate-400">{l.created_at}</p>
+                <p className="text-xs text-slate-400">{formatDateTime(l.created_at)}</p>
                 <p className="text-sm font-semibold text-slate-900">{l.action}</p>
                 <p className="text-xs text-slate-400">
                   {l.user_id ?? "—"} · {l.entity_type}{l.entity_id ? ` #${l.entity_id}` : ""}
