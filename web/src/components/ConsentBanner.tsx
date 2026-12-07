@@ -32,15 +32,15 @@ export function ConsentBanner({ documentVersion, onAccepted }: ConsentBannerProp
     <div
       role="dialog"
       aria-label="Согласие на обработку персональных данных"
-      className="fixed inset-x-0 bottom-0 z-50 animate-slide-up border-t border-white/20 bg-white/90 p-4 shadow-glass backdrop-blur-xl sm:p-6"
+      className="fixed inset-x-0 bottom-0 z-50 animate-fade-in border-t border-line bg-surface p-4 sm:p-6"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-4 sm:flex-row sm:items-center">
-        <p className="flex-1 text-sm leading-relaxed text-slate-600">
+        <p className="flex-1 text-sm leading-relaxed text-ink-2">
           Для использования сервиса необходимо согласие на обработку персональных данных
           (версия {version}). Согласие фиксируется: дата, IP-адрес,
           сведения о браузере.{" "}
-          <a href="/api/documents/consent" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-600 underline decoration-brand-300 underline-offset-2 hover:text-brand-700">Текст согласия</a>{" · "}
-          <a href="/api/documents/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-600 underline decoration-brand-300 underline-offset-2 hover:text-brand-700">Политика обработки данных</a>
+          <a href="/api/documents/consent" target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline decoration-line underline-offset-2 hover:text-ink">Текст согласия</a>{" · "}
+          <a href="/api/documents/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline decoration-line underline-offset-2 hover:text-ink">Политика обработки данных</a>
         </p>
         <button
           type="button"
@@ -51,7 +51,7 @@ export function ConsentBanner({ documentVersion, onAccepted }: ConsentBannerProp
           {submitting ? "Сохранение..." : "Принять"}
         </button>
       </div>
-      {error && <p className="mx-auto mt-2 max-w-3xl text-sm font-medium text-red-500">{error}</p>}
+      {error && <p role="alert" className="mx-auto mt-2 max-w-3xl text-sm font-medium text-error">{error}</p>}
     </div>
   );
 }

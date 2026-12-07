@@ -6,74 +6,57 @@ interface LandingProps {
 
 export function Landing({ onLogin, onRegister, loginEnabled }: LandingProps) {
   return (
-    <main className="flex min-h-screen flex-col bg-[var(--color-bg)]">
+    <main className="flex min-h-screen flex-col bg-bg">
       {/* Hero */}
-      <section className="relative flex flex-1 flex-col items-center justify-center px-4 pb-20 pt-16 text-center">
-        {/* Background decoration */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -top-40 left-1/2 h-[600px] w-[800px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-brand-100/40 via-transparent to-transparent dark:from-brand-900/20" />
-        </div>
-
+      <section className="grid-bg relative flex flex-1 flex-col items-center justify-center px-3 pb-20 pt-16 text-center sm:px-6">
         <div className="relative z-10 max-w-xl">
-          {/* Brand pill */}
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/80 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-600 backdrop-blur-sm dark:border-brand-800 dark:bg-brand-950/60 dark:text-brand-300">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-500" />
-            </span>
+          {/* Brand label */}
+          <div className="mb-6 inline-flex items-center gap-2 rounded-[3px] border border-line bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
+            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent ring-2 ring-active" />
             Безопасная инфраструктура
           </div>
 
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl lg:text-6xl">
-            Корпоративный
-            {" "}
-            <span className="text-gradient">доступ к инфраструктуре</span>
+          <h1 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl lg:text-6xl">
+            Корпоративный{" "}
+            <span className="text-accent">доступ к инфраструктуре</span>
           </h1>
 
-          <p className="mt-5 text-base leading-relaxed text-slate-500 dark:text-slate-400 sm:text-lg">
+          <p className="mt-5 text-base leading-relaxed text-ink-2 sm:text-lg">
             Единое защищённое окно для авторизованных сотрудников.
             Маршрутизация трафика, аудит всех действий и полное соответствие 152‑ФЗ.
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             {loginEnabled && (
-              <button
-                type="button"
-                onClick={onLogin}
-                className="btn-primary text-base px-8 py-3 rounded-xl font-semibold shadow-lg shadow-brand-500/25 transition-all hover:shadow-xl hover:shadow-brand-500/30 hover:-translate-y-0.5 active:translate-y-0"
-              >
+              <button type="button" onClick={onLogin} className="btn-primary w-full sm:w-auto">
                 Войти
               </button>
             )}
             {loginEnabled && (
-              <button
-                type="button"
-                onClick={onRegister}
-                className="rounded-xl border-2 border-slate-200 bg-white px-8 py-3 text-base font-semibold text-slate-700 transition-all hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-brand-500 dark:hover:bg-brand-900 dark:hover:text-brand-400"
-              >
+              <button type="button" onClick={onRegister} className="btn-secondary w-full sm:w-auto">
                 Регистрация
               </button>
             )}
             {!loginEnabled && (
-              <p className="text-sm font-medium text-slate-400 dark:text-slate-500">
+              <p className="text-sm font-medium text-muted">
                 Ознакомьтесь с согласием для продолжения
               </p>
             )}
           </div>
 
-          <p className="mt-4 text-[11px] font-medium text-slate-350 dark:text-slate-500">
+          <p className="mt-4 text-[11px] font-medium text-muted">
             Регистрация доступна только для сотрудников с&nbsp;корпоративным e‑mail
           </p>
         </div>
       </section>
 
       {/* Feature grid */}
-      <section className="border-t border-slate-100 bg-white/60 px-4 py-12 backdrop-blur-sm dark:border-slate-700/30 dark:bg-slate-900/40 sm:px-6 lg:px-8">
+      <section className="border-t border-line bg-surface px-3 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
-          <h2 className="mb-2 text-center text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+          <h2 className="mb-4 text-center font-mono text-xs font-semibold uppercase tracking-[0.14em] text-muted">
             Ключевые возможности
           </h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 title: "Сквозной аудит",
@@ -112,15 +95,12 @@ export function Landing({ onLogin, onRegister, loginEnabled }: LandingProps) {
                 ),
               },
             ].map((f) => (
-              <div
-                key={f.title}
-                className="group rounded-2xl border border-slate-100 bg-white p-5 transition-all hover:border-brand-200 hover:shadow-lg hover:shadow-brand-500/5 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-700"
-              >
-                <div className="mb-3 inline-flex rounded-xl bg-brand-50 p-2 text-brand-600 transition-colors group-hover:bg-brand-100 dark:bg-brand-950 dark:text-brand-400 dark:group-hover:bg-brand-900">
+              <div key={f.title} className="card transition-colors duration-150 hover:border-accent">
+                <div className="mb-3 inline-flex rounded-[4px] border border-line bg-active p-2 text-accent">
                   {f.icon}
                 </div>
-                <h3 className="mb-1 text-sm font-bold text-slate-900 dark:text-slate-100">{f.title}</h3>
-                <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{f.desc}</p>
+                <h3 className="mb-1 text-sm font-bold text-ink">{f.title}</h3>
+                <p className="text-xs leading-relaxed text-ink-2">{f.desc}</p>
               </div>
             ))}
           </div>
@@ -128,8 +108,8 @@ export function Landing({ onLogin, onRegister, loginEnabled }: LandingProps) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-100 px-4 py-6 text-center dark:border-slate-700/30">
-        <p className="text-[11px] font-medium text-slate-350 dark:text-slate-500">
+      <footer className="border-t border-line px-4 py-6 text-center">
+        <p className="font-mono text-[11px] font-medium text-muted">
           Corporate Gateway · v0.1.0
         </p>
       </footer>

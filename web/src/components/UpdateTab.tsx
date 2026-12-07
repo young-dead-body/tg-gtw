@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "../lib/api";
+import { Skeleton } from "./Skeleton";
 
 interface UpdateStatus {
   current: string;
@@ -22,6 +23,20 @@ const STAGE_LABELS: Record<string, string> = {
   done: "Завершено",
   error: "Ошибка",
 };
+
+function UpdateSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Загрузка статуса обновлений">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="card space-y-3">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-6 w-44" />
+          {i === 1 && <Skeleton className="h-3 w-36" />}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function UpdateTab() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
@@ -66,23 +81,14 @@ export function UpdateTab() {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="card p-5">
-            <div className="skeleton h-3 w-28 mb-3" />
-            <div className="skeleton h-6 w-44" />
-          </div>
-        ))}
-      </div>
-    );
+    return <UpdateSkeleton />;
   }
 
   if (error || !status) {
     return (
       <div className="card p-6 text-center">
-        <p className="text-sm text-red-500">{error || "Нет данных"}</p>
-        <button type="button" onClick={fetchStatus} className="btn-secondary mt-3 text-xs">
+        <p role="alert" className="text-sm text-error">{error || "Нет данных"}</p>
+        <button type="button" onClick={fetchStatus} className="btn-secondary mt-3">
           Повторить
         </button>
       </div>
@@ -111,11 +117,11 @@ export function UpdateTab() {
     : "";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4" aria-live="polite">
       {/* Status */}
-      <div className="card p-5">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
             Состояние обновлений
           </h2>
           <span className={statusBadge.cls}>{statusBadge.text}</span>
@@ -123,8 +129,8 @@ export function UpdateTab() {
       </div>
 
       {/* Version info */}
-      <div className="card p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+      <div className="card">
+        <h2 className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
           Версии
         </h2>
         <div className="space-y-2 text-sm">
@@ -134,9 +140,9 @@ export function UpdateTab() {
             { label: "Опубликована", value: status.published_at || "—" },
             { label: "Проверка", value: status.last_check || "—" },
           ].map(({ label, value }) => (
-            <div key={label} className="flex justify-between border-b border-slate-100 py-2 last:border-b-0 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400">{label}</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">{value}</span>
+            <div key={label} className="flex justify-between gap-4 border-b border-line py-2 last:border-b-0">
+              <span className="text-ink-2">{label}</span>
+              <span className="font-mono font-semibold text-ink">{value}</span>
             </div>
           ))}
         </div>
@@ -144,31 +150,31 @@ export function UpdateTab() {
 
       {/* Release notes */}
       {bodySnippet && (
-        <div className="card p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+        <div className="card">
+          <h2 className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
             Описание релиза
           </h2>
-          <pre className="max-h-60 overflow-y-auto text-xs leading-relaxed text-slate-600 whitespace-pre-wrap break-words dark:text-slate-300">
+          <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-2">
             {bodySnippet}
           </pre>
         </div>
       )}
 
       {/* Actions */}
-      <div className="card p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+      <div className="card">
+        <h2 className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
           Действия
         </h2>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={!hasUpdate && !status.updating}
+            disabled={status.updating || !hasUpdate}
             onClick={handleTrigger}
-            className="btn-primary text-sm"
+            className="btn-primary"
           >
             {status.updating ? (
               <span className="inline-flex items-center gap-2">
-                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
@@ -185,7 +191,7 @@ export function UpdateTab() {
               href={status.latest_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary text-sm"
+              className="btn-secondary"
             >
               GitHub
             </a>
@@ -203,16 +209,16 @@ export function UpdateTab() {
               return (
                 <div
                   key={stage}
-                  className={`flex items-center gap-2 text-sm py-1 ${
-                    active ? "font-semibold text-slate-900 dark:text-slate-100" :
-                    done ? "text-slate-400 dark:text-slate-500" :
-                    "text-slate-300 dark:text-slate-600"
+                  className={`flex items-center gap-2 py-1 text-sm ${
+                    active ? "font-semibold text-ink" :
+                    done ? "text-muted" :
+                    "text-muted opacity-60"
                   }`}
                 >
-                  <span className={`inline-flex h-4 w-4 items-center justify-center rounded-full border-2 text-[10px] ${
-                    done ? "border-emerald-500 bg-emerald-500 text-white" :
-                    active ? "border-brand-500 bg-brand-500 text-white" :
-                    "border-slate-200 dark:border-slate-600"
+                  <span className={`inline-flex h-4 w-4 items-center justify-center rounded-[2px] border text-[10px] ${
+                    done ? "border-success bg-success text-on-accent" :
+                    active ? "border-accent bg-accent text-on-accent" :
+                    "border-line"
                   }`}>
                     {done ? "✓" : active ? "●" : ""}
                   </span>
@@ -225,13 +231,13 @@ export function UpdateTab() {
 
         {/* Error display */}
         {status.update_error && (
-          <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600 dark:bg-red-950 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded-[4px] border border-error px-4 py-3 text-sm font-medium text-error">
             {status.update_error}
           </div>
         )}
 
         {actionError && (
-          <div className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-xs font-medium text-red-600 dark:bg-red-950 dark:text-red-300">
+          <div role="alert" className="mt-3 rounded-[4px] border border-error px-4 py-2 text-xs font-medium text-error">
             {actionError}
           </div>
         )}

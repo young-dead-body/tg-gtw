@@ -113,10 +113,22 @@ function AppContent() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-bg)]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-300 border-t-brand-600" />
-          <p className="text-sm font-medium text-slate-400">Загрузка...</p>
+      <main className="flex min-h-screen items-center justify-center bg-bg px-4">
+        <div className="w-full max-w-[320px] rounded-[6px] border border-line bg-surface p-4 font-mono text-xs text-ink-2">
+          <p className="flex items-center gap-1 text-ink">
+            <span className="text-accent">❯</span>
+            <span>~/tg-gtw</span>
+          </p>
+          <div className="mt-3 space-y-2" aria-hidden="true">
+            <div className="skeleton h-3 w-3/4" />
+            <div className="skeleton h-3 w-2/3" />
+            <div className="skeleton h-3 w-1/2" />
+          </div>
+          <p className="mt-3 flex items-center gap-1 text-muted">
+            <span className="animate-cursor-blink text-accent">▍</span>
+            <span>загрузка…</span>
+          </p>
+          <div className="skeleton mt-3 h-9 w-full" aria-hidden="true" />
         </div>
       </main>
     );
