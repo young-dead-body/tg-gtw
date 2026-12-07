@@ -272,10 +272,10 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request, backend db.Pro
 			req.Header.Del("Cookie")
 			req.Header.Del("Authorization")
 			req.Header.Del("X-CSRF-Token")
+			req.Header.Del("Accept-Encoding")
 			if h.SecureDC {
 				req.Header.Del("If-None-Match")
 				req.Header.Del("If-Modified-Since")
-				req.Header.Set("Accept-Encoding", "identity")
 			}
 			if req.Header.Get("X-Forwarded-For") == "" {
 				req.Header.Set("X-Forwarded-For", r.RemoteAddr)
