@@ -52,8 +52,21 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
-    # Backend gateway API. The rewrite strips the /api/ prefix (a variable
-    # proxy_pass cannot do it by itself), so the API sees /health, /login, etc.
+    # Backend gateway API + update API (S13). The rewrite strips the /api/ prefix;
+    # /api/update/ routes to the update watcher.
+    location /api/update/ {
+        auth_request /api/dashboard;
+        error_page 401 403 = @update_denied;
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $update_upstream ${UPDATE_UPSTREAM};
+        rewrite ^/api/update/(.*)$ /$1 break;
+        proxy_pass http://$update_upstream;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
     location /api/ {
         resolver 127.0.0.11 valid=10s ipv6=off;
         set $api_upstream ${API_UPSTREAM};
@@ -65,27 +78,16 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
-    # Update watcher — ADMIN ONLY. auth_request hits the API requireAdmin route
-    # (/api/dashboard -> /dashboard): 2xx only for an admin session, otherwise
-    # 401/403. Everyone else is redirected to the login SPA.
+    # Update page — served by the SPA (web container). The actual update API
+    # is under /api/update/ (above). Workspace /tg/ remains non-SPA.
     location /update/ {
-        auth_request /api/dashboard;
-        error_page 401 403 = @update_denied;
         resolver 127.0.0.11 valid=10s ipv6=off;
-        set $update_upstream ${UPDATE_UPSTREAM};
-        rewrite ^/update/(.*)$ /$1 break;
-        proxy_pass http://$update_upstream;
+        set $web_upstream ${WEB_UPSTREAM};
+        proxy_pass http://$web_upstream;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
-        # Allow the update page to POST back to itself
-        proxy_set_header Content-Type $content_type;
-        proxy_set_header Content-Length $content_length;
-    }
-
-    location @update_denied {
-        return 302 /;
     }
 
     # Telegram Web reverse proxy (S10). Upstream is deferred via a variable so
