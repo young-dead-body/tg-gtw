@@ -401,7 +401,7 @@ function showModal(stage, error) {{
   }} else if (isErr) {{
     btnHtml = '<button class="btn btn-back" id="modal-close">Закрыть</button>';
   }}
-  container.innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)document.getElementById(\'modal-container\').innerHTML=\'\'"><div class="modal">' +
+  container.innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)document.getElementById(\\'modal-container\\').innerHTML=\\'\\'"><div class="modal">' +
     icon + title + verHtml + stagesHtml + descHtml + errHtml + btnHtml + '</div></div>';
   var closeBtn = el("modal-close");
   if (closeBtn) closeBtn.onclick = function() {{
