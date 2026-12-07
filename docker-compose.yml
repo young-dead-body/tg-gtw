@@ -107,11 +107,12 @@ services:
       UPDATE_POLL_INTERVAL: ${UPDATE_POLL_INTERVAL:-300}
       COMPOSE_FILE: /app/docker-compose.yml
       COMPOSE_PROJECT_DIR: /app
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-telegram-gateway}
       UPDATE_HEALTH_URL: http://api:8080/health
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - .:/app:ro
+      - .:/app:rw
     ports:
       - "127.0.0.1:18091:8089"
     depends_on: [api]

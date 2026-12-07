@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -100,29 +101,40 @@ def compose(*args: str) -> subprocess.CompletedProcess:
 
 
 def trigger_update() -> None:
-    """Pull new images and recreate changed services."""
+    """Pull latest source, rebuild images and recreate changed services."""
     with state_lock:
         if state["updating"]:
             return
         state["updating"] = True
-        state["update_stage"] = "pull"
+        state["update_stage"] = "gitpull"
         state["update_error"] = None
 
     try:
-        # 1. Pull new images
-        pull = compose("pull")
-        if pull.returncode != 0:
-            raise RuntimeError(f"pull failed: {pull.stderr or pull.stdout}")
+        # 1. Pull latest source from git
+        git = subprocess.run(
+            ["git", "pull", "--ff-only"],
+            capture_output=True, text=True, timeout=120, cwd=COMPOSE_PROJECT,
+        )
+        if git.returncode != 0:
+            raise RuntimeError(f"git pull failed: {git.stderr or git.stdout}")
+        with state_lock:
+            state["update_stage"] = "build"
+        # 2. Rebuild images (--pull ensures base images are fresh)
+        build = compose("build", "--pull")
+        if build.returncode != 0:
+            raise RuntimeError(f"build failed: {build.stderr or build.stdout}")
         with state_lock:
             state["update_stage"] = "up"
-        # 2. Recreate changed services
+        # 3. Recreate changed services
         up = compose("up", "-d", "--remove-orphans")
         if up.returncode != 0:
             raise RuntimeError(f"up failed: {up.stderr or up.stdout}")
-        # 3. Update current version (best-effort from latest)
+        # 4. Update current version (best-effort from latest)
         with state_lock:
             if state["latest"]:
                 state["current"] = state["latest"]
+                # Persist the new version into .env so it survives restarts
+                _write_env_version(state["latest"])
             state["update_stage"] = "done"
     except Exception as exc:
         with state_lock:
@@ -131,6 +143,24 @@ def trigger_update() -> None:
     finally:
         with state_lock:
             state["updating"] = False
+
+
+def _write_env_version(version: str) -> None:
+    """Update UPDATE_CURRENT_VERSION in .env so the new version is visible after restart."""
+    env_path = Path(COMPOSE_PROJECT) / ".env"
+    if not env_path.is_file():
+        return
+    text = env_path.read_text()
+    updated = False
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("UPDATE_CURRENT_VERSION="):
+            lines[i] = f"UPDATE_CURRENT_VERSION={version}"
+            updated = True
+            break
+    if not updated:
+        lines.append(f"UPDATE_CURRENT_VERSION={version}")
+    env_path.write_text("\n".join(lines) + "\n")
 
 
 # ---- health checkpoint (before/after update) ---------------------------------
@@ -223,13 +253,12 @@ class Handler(BaseHTTPRequestHandler):
         # Release body (strip markdown headers / links for plain-text snippet)
         body_snippet = ""
         if latest_body:
-            import re
             cleaned = re.sub(r"\[([^]]*)]\([^)]*\)", r"\1", latest_body)
             cleaned = re.sub(r"^#+\s*", "", cleaned, flags=re.MULTILINE)
             cleaned = re.sub(r"[*`~_]", "", cleaned)
             body_snippet = escape(cleaned[:600])
 
-        stage_labels = {"pull": "Загрузка образов…", "up": "Перезапуск сервисов…", "done": "Завершено", "error": "Ошибка"}
+        stage_labels = {"gitpull": "Обновление кода…", "build": "Сборка образов…", "up": "Перезапуск сервисов…", "done": "Завершено", "error": "Ошибка"}
         initial_stage = escape(stage_labels.get(update_stage or "", "")) if updating else ""
         initial_error = escape(update_error or "")
 
@@ -345,8 +374,8 @@ body{{font:16px/1.6 'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'S
 <div class="footer">Обновление каждые {POLL_INTERVAL // 60} мин · Только чтение</div>
 <div id="modal-container"></div>
 <script>
-var stageLabels = {{"pull":"Загрузка образов","up":"Перезапуск сервисов","done":"Завершено","error":"Ошибка"}};
-var STAGES = ["pull","up"];
+var stageLabels = {{"gitpull":"Обновление кода","build":"Сборка образов","up":"Перезапуск сервисов","done":"Завершено","error":"Ошибка"}};
+var STAGES = ["gitpull","build","up"];
 var isUpdating = {'true' if updating else 'false'};
 var initialStage = "{initial_stage}";
 var initialError = "{initial_error}";
