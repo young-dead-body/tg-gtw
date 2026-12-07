@@ -26,6 +26,22 @@ Object.defineProperty(window, "localStorage", {
   configurable: true,
 });
 
+// Theme detection (matchMedia) — jsdom does not implement it.
+Object.defineProperty(window, "matchMedia", {
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: (_e: Event) => false,
+  }),
+  configurable: true,
+  writable: true,
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

@@ -4,143 +4,96 @@
 
 @layer base {
   :root {
-    --color-primary: #8b5cf6;
-    --color-primary-dark: #7c3aed;
-    --color-primary-light: #a78bfa;
+    --color-bg: #f9f7fd;
     --color-surface: #ffffff;
-    --color-bg: #faf9ff;
-    --color-text: #1e1b4b;
-    --color-text-secondary: #6b7280;
-    --color-border: #e5e7eb;
+    --color-border: #e8e4f0;
+    --color-text: #1a1333;
+    --color-text-secondary: #6a6282;
+    --color-muted: #a49abf;
   }
 
   .dark {
-    --color-primary: #a78bfa;
-    --color-primary-dark: #8b5cf6;
-    --color-primary-light: #c4b5fd;
-    --color-surface: #1e1b4b;
     --color-bg: #0f0a1a;
-    --color-text: #f5f3ff;
-    --color-text-secondary: #a5b4fc;
-    --color-border: #312e81;
-  }
-
-  * {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    --color-surface: #1a1430;
+    --color-border: #2d2548;
+    --color-text: #f0ecfc;
+    --color-text-secondary: #a499c9;
+    --color-muted: #665a8c;
   }
 
   html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply bg-[var(--color-bg)] text-[var(--color-text)] transition-colors duration-300;
+    font-family: "Inter", "SF Pro Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
-  /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    @apply bg-brand-300 rounded-full;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-brand-400;
-  }
-
-  /* Focus ring */
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-brand-500;
-  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-brand-300 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-brand-400; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500 rounded; }
 }
 
 @layer components {
-  /* Modern button variants */
+  /* Buttons */
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand-500/20 transition-all duration-200 hover:shadow-lg hover:shadow-brand-500/30 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:shadow-md;
   }
-
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-medium text-slate-700 backdrop-blur-sm transition-all duration-200 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-medium text-slate-700 backdrop-blur-sm transition-all duration-200 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-900 dark:hover:text-brand-400;
   }
-
   .btn-ghost {
-    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 active:scale-[0.98];
+    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 active:scale-[0.98] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200;
   }
 
-  /* Glass card */
+  /* Card */
   .card {
-    @apply rounded-2xl border border-white/20 bg-white/70 backdrop-blur-xl shadow-card transition-all duration-300 hover:shadow-card-hover;
+    @apply rounded-2xl border border-white/20 bg-white/70 backdrop-blur-xl transition-all duration-300 hover:shadow-md dark:border-slate-700/30 dark:bg-slate-900/70;
   }
 
-  .card-dark {
-    @apply rounded-2xl border border-brand-800/30 bg-brand-900/40 backdrop-blur-xl shadow-card transition-all duration-300;
-  }
-
-  /* Input field */
+  /* Input */
   .input-field {
-    @apply w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 backdrop-blur-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:shadow-glow focus:outline-none disabled:bg-slate-50 disabled:opacity-60;
+    @apply w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 backdrop-blur-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:shadow-[0_0_0_3px_rgba(139,92,246,0.15)] focus:outline-none disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-brand-500 dark:focus:bg-slate-800 dark:focus:shadow-[0_0_0_3px_rgba(167,139,250,0.2)];
   }
 
-  /* Badge */
-  .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
-  }
+  /* Badges */
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .badge-success { @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300; }
+  .badge-warning { @apply bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300; }
+  .badge-error { @apply bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300; }
+  .badge-neutral { @apply bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300; }
 
-  .badge-success {
-    @apply badge bg-emerald-100 text-emerald-700;
-  }
-
-  .badge-warning {
-    @apply badge bg-amber-100 text-amber-700;
-  }
-
-  .badge-error {
-    @apply badge bg-red-100 text-red-700;
-  }
-
-  .badge-neutral {
-    @apply badge bg-slate-100 text-slate-600;
-  }
-
-  /* Skeleton shimmer */
-  .skeleton {
-    @apply animate-shimmer rounded-xl bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 bg-[length:200%_100%];
-  }
+  /* Skeleton */
+  .skeleton { @apply animate-shimmer rounded-xl bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 bg-[length:200%_100%] dark:from-slate-700 dark:via-slate-600 dark:to-slate-700; }
 }
 
 @layer utilities {
   .text-gradient {
-    @apply bg-gradient-to-r from-brand-500 to-violet-500 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-brand-500 to-violet-500 bg-clip-text text-transparent dark:from-brand-400 dark:to-violet-400;
   }
+  .bg-gradient-hero {
+    background: linear-gradient(180deg, var(--color-bg) 0%, rgba(139, 92, 246, 0.08) 100%);
+  }
+  .dark .bg-gradient-hero {
+    background: linear-gradient(180deg, var(--color-bg) 0%, rgba(139, 92, 246, 0.12) 100%);
+  }
+  .shadow-glass { box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.06); }
+  .dark .shadow-glass { box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.3); }
 }
 
-/* Print styles for PDF export */
+/* ---- Print styles ---- */
 @media print {
-  header, nav, button, .fixed, .sticky, [role="dialog"] {
-    display: none !important;
-  }
-  body {
-    background: white !important;
-    font-size: 11pt;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th, td {
-    border: 1px solid #e2e8f0;
-    padding: 4px 8px;
-    text-align: left;
-    font-size: 10pt;
-  }
-  th {
-    background: #f8fafc !important;
-    -webkit-print-color-adjust: exact;
-  }
+  header, nav, button, .fixed, .sticky, [role="dialog"] { display: none !important; }
+  body { background: white !important; font-size: 11pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #e2e8f0; padding: 4px 8px; text-align: left; font-size: 10pt; }
+  th { background: #f8fafc !important; -webkit-print-color-adjust: exact; }
 }
