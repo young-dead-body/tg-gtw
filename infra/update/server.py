@@ -411,7 +411,7 @@ function showModal(stage, error) {{
 }}
 
 function pollStatus() {{
-  fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+  fetch("/update/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
     el("btn-update").disabled = !s.latest || s.current === s.latest || s.updating;
     if (s.latest_name) latestName = s.latest_name;
     if (s.latest_body) {{ var b = s.latest_body; latestBody = b.replace(/\\[([^\\]]*)]\\([^\\)]*\\)/g,'$1').replace(/^#+\\s*/gm,'').replace(/[*`~_]/g,'').substring(0,600); }}
@@ -438,7 +438,7 @@ function pollStatus() {{
 }}
 
 el("btn-update").onclick = function() {{
-  fetch("/update", {{method:"POST"}}).then(function(r) {{
+  fetch("/update/update", {{method:"POST"}}).then(function(r) {{
     if (r.status === 409) {{ alert("Обновление уже выполняется"); return; }}
     if (!r.ok) {{ alert("Ошибка: " + r.status); return; }}
     showModal("pull", null);
@@ -447,7 +447,7 @@ el("btn-update").onclick = function() {{
     el("status-badge").innerHTML = '<span class="dot"></span>Обновление…';
     el("status-badge").className = "badge updating";
     var interval = setInterval(function() {{
-      fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+      fetch("/update/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
         if (!s.updating) {{ clearInterval(interval); }}
         pollStatus();
       }});
@@ -461,7 +461,7 @@ el("btn-update").onclick = function() {{
 if (isUpdating && initialStage) {{
   showModal(initialStage, initialError);
   var resumeInterval = setInterval(function() {{
-    fetch("/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
+    fetch("/update/status").then(function(r) {{ return r.json(); }}).then(function(s) {{
       if (!s.updating) {{ clearInterval(resumeInterval); }}
       pollStatus();
     }});
